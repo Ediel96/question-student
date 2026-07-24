@@ -116,10 +116,13 @@
           <th mat-header-cell *matHeaderCellDef>Word</th>
           <td mat-cell *matCellDef="let word">
             <strong>{{ word.word }}</strong>
-            <span
-              >{{ word.pronunciation || 'No pronunciation' }} ·
-              {{ word.partOfSpeech }}</span
-            >
+            <span>
+              {{ word.pronunciation || 'No pronunciation' }} ·
+              {{ word.partOfSpeech }}
+              @if (word.senseLabel) {
+                · {{ word.senseLabel }}
+              }
+            </span>
           </td>
         </ng-container>
 
@@ -181,6 +184,9 @@
             <div class="vocabulary__card-main">
               <span class="vocabulary__word">{{ word.word }}</span>
               <span class="vocabulary__pos">{{ word.partOfSpeech }}</span>
+              @if (word.senseLabel) {
+                <span class="vocabulary__pos">({{ word.senseLabel }})</span>
+              }
               @if (word.pronunciation) {
                 <span class="vocabulary__pronunciation">{{
                   word.pronunciation

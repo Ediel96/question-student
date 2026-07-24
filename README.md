@@ -47,10 +47,10 @@ In short:
 
 ## Requirements
 
-| Tool | Version |
-|---|---|
-| Node.js | 24.18.0 ("Krypton" LTS) — see `.nvmrc` |
-| npm | 11.x (bundled with Node 24.18) |
+| Tool                    | Version                                   |
+| ----------------------- | ----------------------------------------- |
+| Node.js                 | 24.18.0 ("Krypton" LTS) — see `.nvmrc`    |
+| npm                     | 11.x (bundled with Node 24.18)            |
 | Docker + Docker Compose | for MySQL (and optionally the full stack) |
 
 Using [nvm](https://github.com/nvm-sh/nvm)? Run `nvm use` in the repo root
@@ -79,17 +79,17 @@ Copy `.env.example` to `.env` and fill in real values — **never commit
 `.env`** (it's git-ignored). `.env.example` documents every variable; the
 important ones:
 
-| Variable | Purpose |
-|---|---|
-| `DATABASE_URL`, `DATABASE_HOST/PORT/USER/PASSWORD/NAME` | MySQL connection (see architecture doc §3.1 for why both forms exist) |
-| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | JWT signing secrets — use long random values, never reuse the repo's example values |
-| `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | Token lifetimes (default `15m` / `7d`) |
-| `COOKIE_SECRET` | Signs the refresh-token cookie |
-| `ARGON2_MEMORY_COST/TIME_COST/PARALLELISM` | Argon2id hashing cost parameters |
-| `ACCOUNT_LOCKOUT_THRESHOLD/MINUTES` | Failed-login lockout policy |
-| `THROTTLE_TTL_SECONDS/LIMIT` | Rate limiting |
-| `API_PORT`, `WEB_ORIGIN` | API port and allowed CORS origin |
-| `SEED_USER_EMAIL`, `SEED_USER_PASSWORD` | Dev seed user credentials — hashed at seed time, never stored in the repo |
+| Variable                                                | Purpose                                                                             |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `DATABASE_URL`, `DATABASE_HOST/PORT/USER/PASSWORD/NAME` | MySQL connection (see architecture doc §3.1 for why both forms exist)               |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`               | JWT signing secrets — use long random values, never reuse the repo's example values |
+| `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN`       | Token lifetimes (default `15m` / `7d`)                                              |
+| `COOKIE_SECRET`                                         | Signs the refresh-token cookie                                                      |
+| `ARGON2_MEMORY_COST/TIME_COST/PARALLELISM`              | Argon2id hashing cost parameters                                                    |
+| `ACCOUNT_LOCKOUT_THRESHOLD/MINUTES`                     | Failed-login lockout policy                                                         |
+| `THROTTLE_TTL_SECONDS/LIMIT`                            | Rate limiting                                                                       |
+| `API_PORT`, `WEB_ORIGIN`                                | API port and allowed CORS origin                                                    |
+| `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`                 | Dev seed user credentials — hashed at seed time, never stored in the repo           |
 
 Generate strong random secrets, e.g.:
 
@@ -131,6 +131,8 @@ npm run db:migrate     # prisma migrate dev — creates/updates migrations, appl
 npm run db:deploy      # prisma migrate deploy — applies pending migrations only (CI/prod)
 npm run db:seed        # prisma db seed — reproducible: languages, exercise types,
                         # categories, seed user, "cross" vocabulary + full review history
+npm run db:import:oxford3000 -- "/path/to/Oxford_3000.pdf" --dry-run
+npm run db:import:oxford5000 -- "/path/to/Oxford_5000.pdf" --dry-run
 npm run db:studio      # prisma studio — visual DB browser
 npm run db:validate    # prisma validate — schema syntax check
 ```
@@ -364,16 +366,23 @@ Full detail: [`docs/architecture.md`](docs/architecture.md) §4. Summary:
 
 ## How to import a word list
 
-There's no bulk-import endpoint yet (out of MVP scope). The building
-blocks are all there:
+The Oxford 3000 and its Oxford 5000 additional B2-C1 list can be imported
+directly with idempotent database scripts:
 
-- `POST /words` (ADMIN) creates one word, optionally with `categoryIds`.
-- Follow up with inserts into `word_translations`, `examples`, and
-  `questions`/`question_options` for that word — either via direct Prisma
-  calls in a script (see `database/seed.ts` for the pattern used for
-  "cross") or by scripting repeated `POST /words` + admin calls.
-- A dedicated CSV/JSON bulk-import endpoint is a natural next feature;
-  it isn't required by the MVP spec and wasn't built to keep scope honest.
+```bash
+npm run db:import:oxford3000 -- "/absolute/path/to/Oxford_3000.pdf" --dry-run
+npm run db:import:oxford3000 -- "/absolute/path/to/Oxford_3000.pdf"
+npm run db:import:oxford5000 -- "/absolute/path/to/Oxford_5000.pdf" --dry-run
+npm run db:import:oxford5000 -- "/absolute/path/to/Oxford_5000.pdf"
+```
+
+The import stores only data supported by the document: headword, part of
+speech, lexical sense, CEFR level, and source attribution. It deliberately
+does not invent definitions, translations, pronunciation, examples, audio,
+or frequency ranks. Re-running it skips records already present.
+
+`POST /words` (ADMIN) remains available for individual additions and
+optional category links.
 
 ## Contributing
 

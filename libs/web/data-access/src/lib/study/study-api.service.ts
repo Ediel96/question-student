@@ -32,7 +32,6 @@ export interface NextQuestion {
   word: string;
   exerciseCode: string;
   questionText: string;
-  explanation: string | null;
   audioUrl: string | null;
   options: QuestionOption[];
 }
@@ -64,6 +63,7 @@ export interface RecordReviewResponse {
   statusAfter: string;
   nextReviewAt: string;
   correctAnswer: string | null;
+  explanation: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -71,24 +71,46 @@ export class StudyApiService {
   private readonly http = inject(HttpClient);
 
   async today(languageId: number): Promise<StudyToday> {
-    return firstValueFrom(this.http.get<StudyToday>(`${BASE}/study/today`, { params: { languageId } }));
+    return firstValueFrom(
+      this.http.get<StudyToday>(`${BASE}/study/today`, {
+        params: { languageId },
+      }),
+    );
   }
 
-  async nextQuestion(languageId: number, wordId?: number): Promise<NextQuestion | null> {
+  async nextQuestion(
+    languageId: number,
+    wordId?: number,
+  ): Promise<NextQuestion | null> {
     const params: Record<string, string> = { languageId: String(languageId) };
     if (wordId) params['wordId'] = String(wordId);
-    return firstValueFrom(this.http.get<NextQuestion | null>(`${BASE}/study/next-question`, { params }));
+    return firstValueFrom(
+      this.http.get<NextQuestion | null>(`${BASE}/study/next-question`, {
+        params,
+      }),
+    );
   }
 
   async startSession(languageId: number): Promise<StudySession> {
-    return firstValueFrom(this.http.post<StudySession>(`${BASE}/study/sessions`, { languageId }));
+    return firstValueFrom(
+      this.http.post<StudySession>(`${BASE}/study/sessions`, { languageId }),
+    );
   }
 
   async finishSession(sessionId: number): Promise<StudySession> {
-    return firstValueFrom(this.http.patch<StudySession>(`${BASE}/study/sessions/${sessionId}/finish`, {}));
+    return firstValueFrom(
+      this.http.patch<StudySession>(
+        `${BASE}/study/sessions/${sessionId}/finish`,
+        {},
+      ),
+    );
   }
 
-  async recordReview(request: RecordReviewRequest): Promise<RecordReviewResponse> {
-    return firstValueFrom(this.http.post<RecordReviewResponse>(`${BASE}/reviews`, request));
+  async recordReview(
+    request: RecordReviewRequest,
+  ): Promise<RecordReviewResponse> {
+    return firstValueFrom(
+      this.http.post<RecordReviewResponse>(`${BASE}/reviews`, request),
+    );
   }
 }

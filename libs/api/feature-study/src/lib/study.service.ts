@@ -2,7 +2,17 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@language-learning-platform/api-database';
 
 function startOfUtcDay(date: Date): Date {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  return new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+  );
+}
+
+function availableCefrLevels(currentLevel: string) {
+  const orderedLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
+  const index = orderedLevels.indexOf(
+    currentLevel as (typeof orderedLevels)[number],
+  );
+  return index < 0 ? [] : orderedLevels.slice(0, index + 1);
 }
 
 @Injectable()
@@ -16,9 +26,14 @@ export class StudyService {
   }
 
   async finishSession(userId: number, sessionId: number) {
-    const session = await this.prisma.studySession.findFirst({ where: { id: sessionId, userId } });
+    const session = await this.prisma.studySession.findFirst({
+      where: { id: sessionId, userId },
+    });
     if (!session) {
-      throw new NotFoundException({ code: 'STUDY_SESSION_NOT_FOUND', message: 'Study session not found.' });
+      throw new NotFoundException({
+        code: 'STUDY_SESSION_NOT_FOUND',
+        message: 'Study session not found.',
+      });
     }
     return this.prisma.studySession.update({
       where: { id: sessionId },
@@ -39,13 +54,22 @@ export class StudyService {
 
     const today = startOfUtcDay(new Date());
     const stat = await this.prisma.dailyLearningStat.findUnique({
-      where: { userId_languageId_progressDate: { userId, languageId, progressDate: today } },
+      where: {
+        userId_languageId_progressDate: {
+          userId,
+          languageId,
+          progressDate: today,
+        },
+      },
     });
 
     const dueWords = await this.prisma.userWordProgress.findMany({
       where: {
         userId,
-        word: { languageId },
+        word: {
+          languageId,
+          cefrLevel: { in: availableCefrLevels(profile.currentCefrLevel) },
+        },
         OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: new Date() } }],
       },
       include: { word: true },
@@ -55,9 +79,17 @@ export class StudyService {
 
     const newWordsStudiedToday = stat?.newWordsStudied ?? 0;
     const reviewsCompletedToday = stat?.wordsReviewed ?? 0;
-    const newWordsRemaining = Math.max(profile.dailyNewWordLimit - newWordsStudiedToday, 0);
-    const reviewsRemaining = Math.max(profile.dailyReviewLimit - reviewsCompletedToday, dueWords.length > 0 ? 1 : 0);
-    const estimatedMinutes = Math.ceil((newWordsRemaining + Math.min(reviewsRemaining, dueWords.length)) * 0.75);
+    const newWordsRemaining = Math.max(
+      profile.dailyNewWordLimit - newWordsStudiedToday,
+      0,
+    );
+    const reviewsRemaining = Math.max(
+      profile.dailyReviewLimit - reviewsCompletedToday,
+      dueWords.length > 0 ? 1 : 0,
+    );
+    const estimatedMinutes = Math.ceil(
+      (newWordsRemaining + Math.min(reviewsRemaining, dueWords.length)) * 0.75,
+    );
 
     return {
       languageId,
@@ -95,13 +127,32 @@ export class StudyService {
     }
 
     if (wordId) {
+      const accessibleWord = await this.prisma.word.findFirst({
+        where: {
+          id: wordId,
+          languageId,
+          cefrLevel: {
+            in: availableCefrLevels(profile.currentCefrLevel),
+          },
+        },
+        select: { id: true },
+      });
+      if (!accessibleWord) {
+        throw new NotFoundException({
+          code: 'WORD_NOT_AVAILABLE_AT_LEVEL',
+          message: 'This word is not available at the current CEFR level.',
+        });
+      }
       return this.questionForWord([wordId]);
     }
 
     const dueProgressRows = await this.prisma.userWordProgress.findMany({
       where: {
         userId,
-        word: { languageId },
+        word: {
+          languageId,
+          cefrLevel: { in: availableCefrLevels(profile.currentCefrLevel) },
+        },
         OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: new Date() } }],
       },
       orderBy: { nextReviewAt: 'asc' },
@@ -113,7 +164,13 @@ export class StudyService {
     if (candidateWordIds.length === 0) {
       const today = startOfUtcDay(new Date());
       const stat = await this.prisma.dailyLearningStat.findUnique({
-        where: { userId_languageId_progressDate: { userId, languageId, progressDate: today } },
+        where: {
+          userId_languageId_progressDate: {
+            userId,
+            languageId,
+            progressDate: today,
+          },
+        },
       });
       const newWordsStudiedToday = stat?.newWordsStudied ?? 0;
       if (newWordsStudiedToday >= profile.dailyNewWordLimit) {
@@ -121,7 +178,11 @@ export class StudyService {
       }
 
       const freshWords = await this.prisma.word.findMany({
-        where: { languageId, progress: { none: { userId } } },
+        where: {
+          languageId,
+          cefrLevel: { in: availableCefrLevels(profile.currentCefrLevel) },
+          progress: { none: { userId } },
+        },
         orderBy: [{ frequencyRank: 'asc' }, { id: 'asc' }],
         take: 20,
       });
@@ -141,7 +202,11 @@ export class StudyService {
     const question = await this.prisma.question.findFirst({
       where: { wordId: { in: candidateWordIds }, isActive: true },
       orderBy: { wordId: 'asc' },
-      include: { options: { orderBy: { displayOrder: 'asc' } }, word: true, exerciseType: true },
+      include: {
+        options: { orderBy: { displayOrder: 'asc' } },
+        word: true,
+        exerciseType: true,
+      },
     });
 
     if (!question) {
@@ -154,9 +219,11 @@ export class StudyService {
       word: question.word.word,
       exerciseCode: question.exerciseType.exerciseCode,
       questionText: question.questionText,
-      explanation: question.explanation,
       audioUrl: question.audioUrl,
-      options: question.options.map((option) => ({ id: option.id, text: option.optionText })),
+      options: question.options.map((option) => ({
+        id: option.id,
+        text: option.optionText,
+      })),
     };
   }
 }

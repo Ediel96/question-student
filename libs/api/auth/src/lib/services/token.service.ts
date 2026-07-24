@@ -2,12 +2,13 @@ import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService, User } from '@language-learning-platform/api-database';
+import type { UserRole } from '@language-learning-platform/shared-models';
 import { parseDurationToMs } from './duration.util';
 
 export interface AccessTokenPayload {
   sub: number;
   email: string;
-  role: string;
+  role: UserRole;
 }
 
 export interface IssuedRefreshToken {
@@ -33,10 +34,16 @@ export class TokenService {
   ) {}
 
   signAccessToken(user: Pick<User, 'id' | 'email' | 'role'>): string {
-    const payload: AccessTokenPayload = { sub: user.id, email: user.email, role: user.role };
+    const payload: AccessTokenPayload = {
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+    };
     return this.jwtService.sign(payload, {
       secret: process.env['JWT_ACCESS_SECRET'],
-      expiresIn: Math.floor(parseDurationToMs(process.env['JWT_ACCESS_EXPIRES_IN'] ?? '15m') / 1000),
+      expiresIn: Math.floor(
+        parseDurationToMs(process.env['JWT_ACCESS_EXPIRES_IN'] ?? '15m') / 1000,
+      ),
     });
   }
 
@@ -47,7 +54,8 @@ export class TokenService {
   ): Promise<IssuedRefreshToken> {
     const raw = randomBytes(48).toString('base64url');
     const expiresAt = new Date(
-      Date.now() + parseDurationToMs(process.env['JWT_REFRESH_EXPIRES_IN'] ?? '7d'),
+      Date.now() +
+        parseDurationToMs(process.env['JWT_REFRESH_EXPIRES_IN'] ?? '7d'),
     );
 
     await this.prisma.refreshToken.create({
@@ -80,7 +88,10 @@ export class TokenService {
     });
 
     if (!existing) {
-      throw new UnauthorizedException({ code: 'INVALID_REFRESH_TOKEN', message: 'Invalid refresh token.' });
+      throw new UnauthorizedException({
+        code: 'INVALID_REFRESH_TOKEN',
+        message: 'Invalid refresh token.',
+      });
     }
 
     if (existing.revokedAt || existing.expiresAt < new Date()) {
@@ -90,7 +101,8 @@ export class TokenService {
       });
       throw new UnauthorizedException({
         code: 'REFRESH_TOKEN_REUSED',
-        message: 'This refresh token is no longer valid. All sessions in this family were revoked.',
+        message:
+          'This refresh token is no longer valid. All sessions in this family were revoked.',
       });
     }
 
@@ -99,7 +111,11 @@ export class TokenService {
       data: { revokedAt: new Date() },
     });
 
-    const issued = await this.issueRefreshToken(existing.userId, metadata, existing.familyId);
+    const issued = await this.issueRefreshToken(
+      existing.userId,
+      metadata,
+      existing.familyId,
+    );
     return { user: existing.user, issued };
   }
 

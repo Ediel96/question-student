@@ -20,6 +20,9 @@
       <div>
         <div class="word-detail__meta">
           <span>{{ w.partOfSpeech }}</span>
+          @if (w.senseLabel) {
+            <span>{{ w.senseLabel }}</span>
+          }
           @if (w.cefrLevel) {
             <span>CEFR {{ w.cefrLevel }}</span>
           }

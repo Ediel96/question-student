@@ -1,6 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ArrayUnique, IsArray, IsIn, IsInt, IsOptional, IsString, MaxLength } from 'class-validator';
-import { TARGET_CEFR_LEVELS, TargetCefrLevel } from '@language-learning-platform/shared-constants';
+import {
+  ArrayUnique,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
+import {
+  TARGET_CEFR_LEVELS,
+  TargetCefrLevel,
+} from '@language-learning-platform/shared-constants';
 
 export class CreateWordDto {
   @ApiProperty()
@@ -17,6 +28,12 @@ export class CreateWordDto {
   @IsString()
   @MaxLength(150)
   lemma?: string;
+
+  @ApiPropertyOptional({ maxLength: 100 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  senseLabel?: string;
 
   @ApiProperty({ maxLength: 40 })
   @IsString()

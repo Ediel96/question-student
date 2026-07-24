@@ -1,12 +1,19 @@
 import { randomBytes, createHash } from 'node:crypto';
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { UserProfile } from '@language-learning-platform/shared-models';
 import { PrismaService, User } from '@language-learning-platform/api-database';
 import { RegisterDto } from '../dto/register.dto';
 import { PasswordService } from './password.service';
 import { RefreshMetadata, TokenService } from './token.service';
 
-const GENERIC_LOGIN_ERROR = { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' };
+const GENERIC_LOGIN_ERROR = {
+  code: 'INVALID_CREDENTIALS',
+  message: 'Invalid email or password.',
+};
 
 export function toUserProfile(user: User): UserProfile {
   return {
@@ -23,8 +30,12 @@ export function toUserProfile(user: User): UserProfile {
 
 @Injectable()
 export class AuthService {
-  private readonly lockoutThreshold = Number(process.env['ACCOUNT_LOCKOUT_THRESHOLD'] ?? 5);
-  private readonly lockoutMinutes = Number(process.env['ACCOUNT_LOCKOUT_MINUTES'] ?? 15);
+  private readonly lockoutThreshold = Number(
+    process.env['ACCOUNT_LOCKOUT_THRESHOLD'] ?? 5,
+  );
+  private readonly lockoutMinutes = Number(
+    process.env['ACCOUNT_LOCKOUT_MINUTES'] ?? 15,
+  );
 
   constructor(
     private readonly prisma: PrismaService,
@@ -55,6 +66,12 @@ export class AuthService {
         passwordHash,
         displayName: dto.displayName ?? dto.username,
         nativeLanguageId: dto.nativeLanguageId,
+        roleMemberships: {
+          create: {
+            role: 'STUDENT',
+            isPrimary: true,
+          },
+        },
       },
     });
 
@@ -65,9 +82,16 @@ export class AuthService {
     email: string,
     password: string,
     metadata: RefreshMetadata,
-  ): Promise<{ accessToken: string; refreshToken: string; refreshExpiresAt: Date; user: UserProfile }> {
+  ): Promise<{
+    accessToken: string;
+    refreshToken: string;
+    refreshExpiresAt: Date;
+    user: UserProfile;
+  }> {
     const normalizedEmail = email.toLowerCase().trim();
-    const user = await this.prisma.user.findUnique({ where: { email: normalizedEmail } });
+    const user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
 
     if (!user || !user.isActive) {
       throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
@@ -76,11 +100,15 @@ export class AuthService {
     if (user.lockedUntil && user.lockedUntil > new Date()) {
       throw new UnauthorizedException({
         code: 'ACCOUNT_LOCKED',
-        message: 'This account is temporarily locked due to too many failed login attempts.',
+        message:
+          'This account is temporarily locked due to too many failed login attempts.',
       });
     }
 
-    const passwordValid = await this.passwordService.verify(user.passwordHash, password);
+    const passwordValid = await this.passwordService.verify(
+      user.passwordHash,
+      password,
+    );
     if (!passwordValid) {
       await this.registerFailedLogin(user);
       throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
@@ -88,7 +116,11 @@ export class AuthService {
 
     await this.prisma.user.update({
       where: { id: user.id },
-      data: { failedLoginAttempts: 0, lockedUntil: null, lastLoginAt: new Date() },
+      data: {
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        lastLoginAt: new Date(),
+      },
     });
 
     const accessToken = this.tokenService.signAccessToken(user);
@@ -119,8 +151,16 @@ export class AuthService {
   async refresh(
     rawRefreshToken: string,
     metadata: RefreshMetadata,
-  ): Promise<{ accessToken: string; refreshToken: string; refreshExpiresAt: Date; user: UserProfile }> {
-    const { user, issued } = await this.tokenService.rotateRefreshToken(rawRefreshToken, metadata);
+  ): Promise<{
+    accessToken: string;
+    refreshToken: string;
+    refreshExpiresAt: Date;
+    user: UserProfile;
+  }> {
+    const { user, issued } = await this.tokenService.rotateRefreshToken(
+      rawRefreshToken,
+      metadata,
+    );
     const accessToken = this.tokenService.signAccessToken(user);
     return {
       accessToken,
@@ -138,11 +178,23 @@ export class AuthService {
     await this.tokenService.revokeAllForUser(userId);
   }
 
-  async changePassword(userId: number, currentPassword: string, newPassword: string): Promise<void> {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    const isValid = await this.passwordService.verify(user.passwordHash, currentPassword);
+  async changePassword(
+    userId: number,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+    const isValid = await this.passwordService.verify(
+      user.passwordHash,
+      currentPassword,
+    );
     if (!isValid) {
-      throw new UnauthorizedException({ code: 'INVALID_CREDENTIALS', message: 'Current password is incorrect.' });
+      throw new UnauthorizedException({
+        code: 'INVALID_CREDENTIALS',
+        message: 'Current password is incorrect.',
+      });
     }
 
     const passwordHash = await this.passwordService.hash(newPassword);
@@ -156,7 +208,9 @@ export class AuthService {
   /** Always resolves; never reveals whether the email exists (spec §7). */
   async forgotPassword(email: string): Promise<string | null> {
     const normalizedEmail = email.toLowerCase().trim();
-    const user = await this.prisma.user.findUnique({ where: { email: normalizedEmail } });
+    const user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
     if (!user) {
       return null;
     }
@@ -176,7 +230,9 @@ export class AuthService {
 
   async resetPassword(rawToken: string, newPassword: string): Promise<void> {
     const tokenHash = createHash('sha256').update(rawToken).digest('hex');
-    const matched = await this.prisma.passwordResetToken.findUnique({ where: { tokenHash } });
+    const matched = await this.prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+    });
 
     if (!matched || matched.usedAt || matched.expiresAt < new Date()) {
       throw new UnauthorizedException({

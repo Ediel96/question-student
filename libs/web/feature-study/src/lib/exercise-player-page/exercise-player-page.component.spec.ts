@@ -1,6 +1,10 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
 import { StudyApiService } from '@language-learning-platform/web-data-access';
 import { ExercisePlayerPageComponent } from './exercise-player-page.component';
 
@@ -20,7 +24,6 @@ describe('ExercisePlayerPageComponent', () => {
     word: 'cross',
     exerciseCode: 'fill_in_the_blank',
     questionText: 'Look both ways before you ___ the road.',
-    explanation: '"Cross the road" means to move from one side to the other.',
     audioUrl: null,
     options: [
       { id: 1, text: 'cross' },
@@ -40,6 +43,8 @@ describe('ExercisePlayerPageComponent', () => {
         statusAfter: 'used',
         nextReviewAt: new Date().toISOString(),
         correctAnswer: 'cross',
+        explanation:
+          '"Cross the road" means to move from one side to the other.',
       }),
       finishSession: jest.fn().mockResolvedValue({}),
     };
@@ -86,10 +91,17 @@ describe('ExercisePlayerPageComponent', () => {
     await component.rate(4);
 
     expect(studyApi.recordReview).toHaveBeenCalledWith(
-      expect.objectContaining({ wordId: 1, questionId: 1, userAnswer: 'cross', recallLevel: 4, studySessionId: 42 }),
+      expect.objectContaining({
+        wordId: 1,
+        questionId: 1,
+        userAnswer: 'cross',
+        recallLevel: 4,
+        studySessionId: 42,
+      }),
     );
     expect(component['phase']()).toBe('result');
     expect(component['result']()?.result).toBe('correct');
+    expect(component['result']()?.explanation).toContain('Cross the road');
   });
 
   it('shows "done" when no more questions are available', async () => {

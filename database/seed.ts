@@ -47,7 +47,10 @@ function nextStatusFor(recallLevel: number, totalReviewsSoFar: number): string {
   return 'used';
 }
 
-function intervalDaysFor(recallLevel: number, totalReviewsSoFar: number): number {
+function intervalDaysFor(
+  recallLevel: number,
+  totalReviewsSoFar: number,
+): number {
   if (recallLevel <= 1) return 1;
   if (recallLevel === 2) return 2;
   if (recallLevel === 3) return 4;
@@ -59,15 +62,69 @@ function intervalDaysFor(recallLevel: number, totalReviewsSoFar: number): number
 async function main(): Promise<void> {
   console.log('Seeding languages...');
   const languageSeeds = [
-    { languageCode: 'es', languageName: 'Spanish', nativeName: 'Español', writingSystem: 'Latin', textDirection: 'ltr' as const },
-    { languageCode: 'en', languageName: 'English', nativeName: 'English', writingSystem: 'Latin', textDirection: 'ltr' as const },
-    { languageCode: 'fr', languageName: 'French', nativeName: 'Français', writingSystem: 'Latin', textDirection: 'ltr' as const },
-    { languageCode: 'de', languageName: 'German', nativeName: 'Deutsch', writingSystem: 'Latin', textDirection: 'ltr' as const },
-    { languageCode: 'it', languageName: 'Italian', nativeName: 'Italiano', writingSystem: 'Latin', textDirection: 'ltr' as const },
-    { languageCode: 'pt', languageName: 'Portuguese', nativeName: 'Português', writingSystem: 'Latin', textDirection: 'ltr' as const },
-    { languageCode: 'zh', languageName: 'Chinese', nativeName: '中文', writingSystem: 'Chinese characters', textDirection: 'ltr' as const },
-    { languageCode: 'ja', languageName: 'Japanese', nativeName: '日本語', writingSystem: 'Kanji, Hiragana and Katakana', textDirection: 'ltr' as const },
-    { languageCode: 'ar', languageName: 'Arabic', nativeName: 'العربية', writingSystem: 'Arabic', textDirection: 'rtl' as const },
+    {
+      languageCode: 'es',
+      languageName: 'Spanish',
+      nativeName: 'Español',
+      writingSystem: 'Latin',
+      textDirection: 'ltr' as const,
+    },
+    {
+      languageCode: 'en',
+      languageName: 'English',
+      nativeName: 'English',
+      writingSystem: 'Latin',
+      textDirection: 'ltr' as const,
+    },
+    {
+      languageCode: 'fr',
+      languageName: 'French',
+      nativeName: 'Français',
+      writingSystem: 'Latin',
+      textDirection: 'ltr' as const,
+    },
+    {
+      languageCode: 'de',
+      languageName: 'German',
+      nativeName: 'Deutsch',
+      writingSystem: 'Latin',
+      textDirection: 'ltr' as const,
+    },
+    {
+      languageCode: 'it',
+      languageName: 'Italian',
+      nativeName: 'Italiano',
+      writingSystem: 'Latin',
+      textDirection: 'ltr' as const,
+    },
+    {
+      languageCode: 'pt',
+      languageName: 'Portuguese',
+      nativeName: 'Português',
+      writingSystem: 'Latin',
+      textDirection: 'ltr' as const,
+    },
+    {
+      languageCode: 'zh',
+      languageName: 'Chinese',
+      nativeName: '中文',
+      writingSystem: 'Chinese characters',
+      textDirection: 'ltr' as const,
+    },
+    {
+      languageCode: 'ja',
+      languageName: 'Japanese',
+      nativeName: '日本語',
+      writingSystem: 'Kanji, Hiragana and Katakana',
+      textDirection: 'ltr' as const,
+    },
+    {
+      languageCode: 'ar',
+      languageName: 'Arabic',
+      nativeName: 'العربية',
+      writingSystem: 'Arabic',
+      textDirection: 'rtl' as const,
+    },
   ];
   for (const language of languageSeeds) {
     await prisma.language.upsert({
@@ -76,23 +133,80 @@ async function main(): Promise<void> {
       create: language,
     });
   }
-  const es = await prisma.language.findUniqueOrThrow({ where: { languageCode: 'es' } });
-  const en = await prisma.language.findUniqueOrThrow({ where: { languageCode: 'en' } });
+  const es = await prisma.language.findUniqueOrThrow({
+    where: { languageCode: 'es' },
+  });
+  const en = await prisma.language.findUniqueOrThrow({
+    where: { languageCode: 'en' },
+  });
 
   console.log('Seeding exercise types...');
   const exerciseTypeSeeds = [
-    { exerciseCode: 'target_to_native', exerciseName: 'Target language to native language', description: 'Translate into the user native language.' },
-    { exerciseCode: 'native_to_target', exerciseName: 'Native language to target language', description: 'Translate into the language being studied.' },
-    { exerciseCode: 'fill_in_the_blank', exerciseName: 'Fill in the blank', description: 'Complete a sentence using the correct word.' },
-    { exerciseCode: 'multiple_choice', exerciseName: 'Multiple choice', description: 'Choose the correct answer.' },
-    { exerciseCode: 'context_meaning', exerciseName: 'Meaning in context', description: 'Identify meaning from context.' },
-    { exerciseCode: 'conjugation', exerciseName: 'Conjugation', description: 'Use the correct grammatical form.' },
-    { exerciseCode: 'sentence_ordering', exerciseName: 'Sentence ordering', description: 'Put fragments in the correct order.' },
-    { exerciseCode: 'matching', exerciseName: 'Matching', description: 'Match words with meanings or related forms.' },
-    { exerciseCode: 'spelling', exerciseName: 'Spelling', description: 'Write the correct spelling.', requiresAudio: true },
-    { exerciseCode: 'listening', exerciseName: 'Listening', description: 'Listen and identify or write the answer.', requiresAudio: true },
-    { exerciseCode: 'pronunciation', exerciseName: 'Pronunciation', description: 'Record and evaluate pronunciation.', requiresAudio: true, requiresManualReview: true },
-    { exerciseCode: 'sentence_writing', exerciseName: 'Sentence writing', description: 'Write an original sentence using the target word.', requiresManualReview: true },
+    {
+      exerciseCode: 'target_to_native',
+      exerciseName: 'Target language to native language',
+      description: 'Translate into the user native language.',
+    },
+    {
+      exerciseCode: 'native_to_target',
+      exerciseName: 'Native language to target language',
+      description: 'Translate into the language being studied.',
+    },
+    {
+      exerciseCode: 'fill_in_the_blank',
+      exerciseName: 'Fill in the blank',
+      description: 'Complete a sentence using the correct word.',
+    },
+    {
+      exerciseCode: 'multiple_choice',
+      exerciseName: 'Multiple choice',
+      description: 'Choose the correct answer.',
+    },
+    {
+      exerciseCode: 'context_meaning',
+      exerciseName: 'Meaning in context',
+      description: 'Identify meaning from context.',
+    },
+    {
+      exerciseCode: 'conjugation',
+      exerciseName: 'Conjugation',
+      description: 'Use the correct grammatical form.',
+    },
+    {
+      exerciseCode: 'sentence_ordering',
+      exerciseName: 'Sentence ordering',
+      description: 'Put fragments in the correct order.',
+    },
+    {
+      exerciseCode: 'matching',
+      exerciseName: 'Matching',
+      description: 'Match words with meanings or related forms.',
+    },
+    {
+      exerciseCode: 'spelling',
+      exerciseName: 'Spelling',
+      description: 'Write the correct spelling.',
+      requiresAudio: true,
+    },
+    {
+      exerciseCode: 'listening',
+      exerciseName: 'Listening',
+      description: 'Listen and identify or write the answer.',
+      requiresAudio: true,
+    },
+    {
+      exerciseCode: 'pronunciation',
+      exerciseName: 'Pronunciation',
+      description: 'Record and evaluate pronunciation.',
+      requiresAudio: true,
+      requiresManualReview: true,
+    },
+    {
+      exerciseCode: 'sentence_writing',
+      exerciseName: 'Sentence writing',
+      description: 'Write an original sentence using the target word.',
+      requiresManualReview: true,
+    },
   ];
   for (const exerciseType of exerciseTypeSeeds) {
     await prisma.exerciseType.upsert({
@@ -101,21 +215,51 @@ async function main(): Promise<void> {
       create: exerciseType,
     });
   }
-  const fillInTheBlank = await prisma.exerciseType.findUniqueOrThrow({ where: { exerciseCode: 'fill_in_the_blank' } });
+  const fillInTheBlank = await prisma.exerciseType.findUniqueOrThrow({
+    where: { exerciseCode: 'fill_in_the_blank' },
+  });
 
   console.log('Seeding categories...');
   const categorySeeds = [
-    { name: 'daily_life', description: 'Vocabulary used in everyday situations', color: '#9B59B6' },
-    { name: 'work', description: 'Vocabulary related to jobs and professional life', color: '#3498DB' },
-    { name: 'education', description: 'Vocabulary related to study and learning', color: '#2ECC71' },
-    { name: 'travel', description: 'Vocabulary related to travel and transport', color: '#F39C12' },
-    { name: 'technology', description: 'Vocabulary related to computers and technology', color: '#1ABC9C' },
+    {
+      name: 'daily_life',
+      description: 'Vocabulary used in everyday situations',
+      color: '#9B59B6',
+    },
+    {
+      name: 'work',
+      description: 'Vocabulary related to jobs and professional life',
+      color: '#3498DB',
+    },
+    {
+      name: 'education',
+      description: 'Vocabulary related to study and learning',
+      color: '#2ECC71',
+    },
+    {
+      name: 'travel',
+      description: 'Vocabulary related to travel and transport',
+      color: '#F39C12',
+    },
+    {
+      name: 'technology',
+      description: 'Vocabulary related to computers and technology',
+      color: '#1ABC9C',
+    },
   ];
   for (const category of categorySeeds) {
-    await prisma.category.upsert({ where: { name: category.name }, update: {}, create: category });
+    await prisma.category.upsert({
+      where: { name: category.name },
+      update: {},
+      create: category,
+    });
   }
-  const dailyLife = await prisma.category.findUniqueOrThrow({ where: { name: 'daily_life' } });
-  const travel = await prisma.category.findUniqueOrThrow({ where: { name: 'travel' } });
+  const dailyLife = await prisma.category.findUniqueOrThrow({
+    where: { name: 'daily_life' },
+  });
+  const travel = await prisma.category.findUniqueOrThrow({
+    where: { name: 'travel' },
+  });
 
   console.log('Seeding development user...');
   const seedEmail = requireEnv('SEED_USER_EMAIL').toLowerCase();
@@ -140,6 +284,12 @@ async function main(): Promise<void> {
     },
   });
 
+  await prisma.userRoleMembership.upsert({
+    where: { userId_role: { userId: user.id, role: user.role } },
+    update: { isPrimary: true },
+    create: { userId: user.id, role: user.role, isPrimary: true },
+  });
+
   await prisma.userLanguageProfile.upsert({
     where: { userId_languageId: { userId: user.id, languageId: en.id } },
     update: {},
@@ -158,7 +308,11 @@ async function main(): Promise<void> {
   });
 
   const existingGoal = await prisma.learningGoal.findFirst({
-    where: { userId: user.id, languageId: en.id, goalName: 'Learn 3,000 core English words' },
+    where: {
+      userId: user.id,
+      languageId: en.id,
+      goalName: 'Learn 3,000 core English words',
+    },
   });
   if (!existingGoal) {
     await prisma.learningGoal.create({
@@ -178,11 +332,55 @@ async function main(): Promise<void> {
     });
   }
 
+  const hello = await prisma.word.upsert({
+    where: {
+      languageId_word_partOfSpeech_senseLabel: {
+        languageId: en.id,
+        word: 'hello',
+        partOfSpeech: 'exclamation',
+        senseLabel: '',
+      },
+    },
+    update: {},
+    create: {
+      languageId: en.id,
+      word: 'hello',
+      lemma: 'hello',
+      partOfSpeech: 'exclamation',
+      cefrLevel: 'A1',
+      sourceName: 'Core vocabulary',
+    },
+  });
+  const helloQuestion = await prisma.question.findFirst({
+    where: {
+      wordId: hello.id,
+      exerciseTypeId: fillInTheBlank.id,
+      questionText: 'Type the English greeting “hello”.',
+    },
+  });
+  if (!helloQuestion) {
+    await prisma.question.create({
+      data: {
+        wordId: hello.id,
+        exerciseTypeId: fillInTheBlank.id,
+        questionLanguageId: en.id,
+        questionText: 'Type the English greeting “hello”.',
+        correctAnswer: 'hello',
+        acceptedAnswers: ['hello'],
+        explanation: '“Hello” is a common greeting.',
+        answerEvaluationStrategy: 'case_insensitive',
+        difficulty: 1,
+      },
+    });
+  }
+
   const alreadySeededVocabulary = await prisma.word.findFirst({
     where: { languageId: en.id, word: 'cross', partOfSpeech: 'verb' },
   });
   if (alreadySeededVocabulary) {
-    console.log('Vocabulary already seeded, skipping word/progress/history block.');
+    console.log(
+      'Vocabulary already seeded, skipping word/progress/history block.',
+    );
     await prisma.$disconnect();
     return;
   }
@@ -195,14 +393,16 @@ async function main(): Promise<void> {
       lemma: 'cross',
       partOfSpeech: 'verb',
       pronunciation: '/krɒs/',
-      definitionInTargetLanguage: 'to go from one side of something to the other',
+      definitionInTargetLanguage:
+        'to go from one side of something to the other',
       cefrLevel: 'A2',
       sourceName: 'Core vocabulary',
       translations: {
         create: {
           translationLanguageId: es.id,
           meaning: 'cruzar; atravesar',
-          usageNote: 'Common combinations: cross the street, cross the road, cross a bridge.',
+          usageNote:
+            'Common combinations: cross the street, cross the road, cross a bridge.',
           isPrimary: true,
         },
       },
@@ -211,7 +411,8 @@ async function main(): Promise<void> {
         create: {
           sentence: 'Look both ways before you cross the road.',
           translationLanguageId: es.id,
-          translatedSentence: 'Mira hacia ambos lados antes de cruzar la carretera.',
+          translatedSentence:
+            'Mira hacia ambos lados antes de cruzar la carretera.',
           context: 'daily_life',
           exampleType: 'daily',
         },
@@ -248,10 +449,17 @@ async function main(): Promise<void> {
       lemma: 'arrive',
       partOfSpeech: 'verb',
       pronunciation: '/əˈraɪv/',
-      definitionInTargetLanguage: 'to reach a place, especially at the end of a journey',
+      definitionInTargetLanguage:
+        'to reach a place, especially at the end of a journey',
       cefrLevel: 'A1',
       sourceName: 'Core vocabulary',
-      translations: { create: { translationLanguageId: es.id, meaning: 'llegar', isPrimary: true } },
+      translations: {
+        create: {
+          translationLanguageId: es.id,
+          meaning: 'llegar',
+          isPrimary: true,
+        },
+      },
       categories: { create: { categoryId: travel.id } },
     },
   });
@@ -263,10 +471,17 @@ async function main(): Promise<void> {
       lemma: 'journey',
       partOfSpeech: 'noun',
       pronunciation: '/ˈdʒɜːni/',
-      definitionInTargetLanguage: 'an act of travelling from one place to another',
+      definitionInTargetLanguage:
+        'an act of travelling from one place to another',
       cefrLevel: 'A2',
       sourceName: 'Core vocabulary',
-      translations: { create: { translationLanguageId: es.id, meaning: 'viaje', isPrimary: true } },
+      translations: {
+        create: {
+          translationLanguageId: es.id,
+          meaning: 'viaje',
+          isPrimary: true,
+        },
+      },
       categories: { create: { categoryId: travel.id } },
     },
   });
@@ -278,23 +493,31 @@ async function main(): Promise<void> {
       lemma: 'passport',
       partOfSpeech: 'noun',
       pronunciation: '/ˈpɑːspɔːt/',
-      definitionInTargetLanguage: 'an official document proving your identity and nationality, needed to travel abroad',
+      definitionInTargetLanguage:
+        'an official document proving your identity and nationality, needed to travel abroad',
       cefrLevel: 'A1',
       sourceName: 'Core vocabulary',
-      translations: { create: { translationLanguageId: es.id, meaning: 'pasaporte', isPrimary: true } },
+      translations: {
+        create: {
+          translationLanguageId: es.id,
+          meaning: 'pasaporte',
+          isPrimary: true,
+        },
+      },
       categories: { create: { categoryId: travel.id } },
     },
   });
 
   console.log('Seeding review history for "cross"...');
   // Realistic multi-date progression: new -> recognized -> understood -> recalled -> used -> mastered.
-  const crossReviewPlan: Array<{ daysAgoValue: number; recallLevel: number }> = [
-    { daysAgoValue: 19, recallLevel: 2 },
-    { daysAgoValue: 17, recallLevel: 3 },
-    { daysAgoValue: 13, recallLevel: 4 },
-    { daysAgoValue: 6, recallLevel: 5 },
-    { daysAgoValue: 0, recallLevel: 5 },
-  ];
+  const crossReviewPlan: Array<{ daysAgoValue: number; recallLevel: number }> =
+    [
+      { daysAgoValue: 19, recallLevel: 2 },
+      { daysAgoValue: 17, recallLevel: 3 },
+      { daysAgoValue: 13, recallLevel: 4 },
+      { daysAgoValue: 6, recallLevel: 5 },
+      { daysAgoValue: 0, recallLevel: 5 },
+    ];
 
   const dailyStats = new Map<
     string,
@@ -352,7 +575,9 @@ async function main(): Promise<void> {
     const newStatus = nextStatusFor(step.recallLevel, totalReviews);
     intervalDays = intervalDaysFor(step.recallLevel, totalReviews);
     const attemptNextReviewAt = new Date(reviewedAt);
-    attemptNextReviewAt.setUTCDate(attemptNextReviewAt.getUTCDate() + intervalDays);
+    attemptNextReviewAt.setUTCDate(
+      attemptNextReviewAt.getUTCDate() + intervalDays,
+    );
 
     await prisma.reviewAttempt.create({
       data: {

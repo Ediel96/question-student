@@ -17,7 +17,9 @@ describe('authGuard', () => {
   });
 
   function runGuard() {
-    return TestBed.runInInjectionContext(() => authGuard({} as never, {} as never));
+    return TestBed.runInInjectionContext(() =>
+      authGuard({} as never, {} as never),
+    );
   }
 
   it('allows navigation when authenticated', () => {
@@ -27,7 +29,7 @@ describe('authGuard', () => {
       email: 'student01@example.com',
       displayName: null,
       nativeLanguageId: null,
-      role: 'USER',
+      role: 'STUDENT',
       emailVerifiedAt: null,
       createdAt: new Date().toISOString(),
     });

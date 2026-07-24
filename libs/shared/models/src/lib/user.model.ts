@@ -1,4 +1,4 @@
-export type UserRole = 'USER' | 'ADMIN';
+export type UserRole = 'STUDENT' | 'TEACHER' | 'ADMIN';
 
 /** Client-facing user shape. Never includes passwordHash or any secret. */
 export interface UserProfile {

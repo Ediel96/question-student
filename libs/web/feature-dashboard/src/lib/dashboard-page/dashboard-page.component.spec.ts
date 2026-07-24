@@ -62,7 +62,7 @@ describe('DashboardPageComponent', () => {
       email: 'student01@example.com',
       displayName: 'Student 01',
       nativeLanguageId: null,
-      role: 'USER',
+      role: 'STUDENT',
       emailVerifiedAt: null,
       createdAt: new Date().toISOString(),
     });

@@ -33,6 +33,7 @@ export interface WordSummary {
   languageId: number;
   word: string;
   lemma: string | null;
+  senseLabel: string;
   partOfSpeech: string;
   pronunciation: string | null;
   cefrLevel: string | null;
@@ -43,7 +44,11 @@ export interface WordSummary {
 
 export interface WordDetail extends WordSummary {
   definitionInTargetLanguage: string | null;
-  examples: Array<{ id: number; sentence: string; translatedSentence: string | null }>;
+  examples: Array<{
+    id: number;
+    sentence: string;
+    translatedSentence: string | null;
+  }>;
 }
 
 export interface WordStatusHistoryEntry {
@@ -76,7 +81,9 @@ export interface Category {
 export class WordsApiService {
   private readonly http = inject(HttpClient);
 
-  async findMany(params: QueryWordsParams): Promise<PaginatedResult<WordSummary>> {
+  async findMany(
+    params: QueryWordsParams,
+  ): Promise<PaginatedResult<WordSummary>> {
     const httpParams: Record<string, string> = {};
     for (const [key, value] of Object.entries(params)) {
       if (value !== undefined && value !== null && value !== '') {
@@ -84,7 +91,9 @@ export class WordsApiService {
       }
     }
     return firstValueFrom(
-      this.http.get<PaginatedResult<WordSummary>>(`${BASE}/words`, { params: httpParams }),
+      this.http.get<PaginatedResult<WordSummary>>(`${BASE}/words`, {
+        params: httpParams,
+      }),
     );
   }
 
@@ -93,7 +102,9 @@ export class WordsApiService {
   }
 
   async history(id: number): Promise<WordStatusHistoryEntry[]> {
-    return firstValueFrom(this.http.get<WordStatusHistoryEntry[]>(`${BASE}/words/${id}/history`));
+    return firstValueFrom(
+      this.http.get<WordStatusHistoryEntry[]>(`${BASE}/words/${id}/history`),
+    );
   }
 
   async listCategories(): Promise<Category[]> {

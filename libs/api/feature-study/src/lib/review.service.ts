@@ -1,4 +1,9 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '@language-learning-platform/api-database';
 import { evaluateAnswer } from './answer-evaluator';
 import { nextLearningStatus, reviewIntervalDays } from './review-rules';
@@ -54,6 +59,7 @@ export interface RecordReviewResult {
   statusAfter: string;
   nextReviewAt: Date;
   correctAnswer: string | null;
+  explanation: string | null;
 }
 
 function isSameUtcDay(a: Date, b: Date): boolean {
@@ -81,11 +87,17 @@ export class ReviewService {
    * compute new status/interval → update progress → log status change →
    * update daily stats → update profile activity → update session counters.
    */
-  async recordAttempt(userId: number, dto: RecordReviewDto): Promise<RecordReviewResult> {
+  async recordAttempt(
+    userId: number,
+    dto: RecordReviewDto,
+  ): Promise<RecordReviewResult> {
     return this.prisma.$transaction(async (tx) => {
       const word = await tx.word.findUnique({ where: { id: dto.wordId } });
       if (!word) {
-        throw new NotFoundException({ code: 'WORD_NOT_FOUND', message: 'Word not found.' });
+        throw new NotFoundException({
+          code: 'WORD_NOT_FOUND',
+          message: 'Word not found.',
+        });
       }
 
       const profile = await tx.userLanguageProfile.findUnique({
@@ -98,12 +110,21 @@ export class ReviewService {
         });
       }
 
-      let question: { correctAnswer: string | null; acceptedAnswers: unknown; answerEvaluationStrategy: string } | null =
-        null;
+      let question: {
+        correctAnswer: string | null;
+        acceptedAnswers: unknown;
+        answerEvaluationStrategy: string;
+        explanation: string | null;
+      } | null = null;
       if (dto.questionId) {
-        question = await tx.question.findUnique({ where: { id: dto.questionId } });
+        question = await tx.question.findUnique({
+          where: { id: dto.questionId },
+        });
         if (!question) {
-          throw new NotFoundException({ code: 'QUESTION_NOT_FOUND', message: 'Question not found.' });
+          throw new NotFoundException({
+            code: 'QUESTION_NOT_FOUND',
+            message: 'Question not found.',
+          });
         }
       }
 
@@ -112,7 +133,10 @@ export class ReviewService {
           where: { id: dto.studySessionId, userId },
         });
         if (!session) {
-          throw new NotFoundException({ code: 'STUDY_SESSION_NOT_FOUND', message: 'Study session not found.' });
+          throw new NotFoundException({
+            code: 'STUDY_SESSION_NOT_FOUND',
+            message: 'Study session not found.',
+          });
         }
       }
 
@@ -130,7 +154,10 @@ export class ReviewService {
         FOR UPDATE
       `;
       if (!rawLocked) {
-        throw new BadRequestException({ code: 'PROGRESS_ROW_MISSING', message: 'Progress row not found.' });
+        throw new BadRequestException({
+          code: 'PROGRESS_ROW_MISSING',
+          message: 'Progress row not found.',
+        });
       }
       const locked = toLockedProgress(rawLocked);
 
@@ -142,15 +169,23 @@ export class ReviewService {
 
       const isFirstExposure = locked.first_studied_at === null;
       const statusBefore = locked.learning_status;
-      const statusAfter = nextLearningStatus(dto.recallLevel, locked.total_reviews);
-      const intervalDays = reviewIntervalDays(dto.recallLevel, locked.total_reviews);
+      const statusAfter = nextLearningStatus(
+        dto.recallLevel,
+        locked.total_reviews,
+      );
+      const intervalDays = reviewIntervalDays(
+        dto.recallLevel,
+        locked.total_reviews,
+      );
       const now = new Date();
       const nextReviewAt = new Date(now);
       nextReviewAt.setUTCDate(nextReviewAt.getUTCDate() + intervalDays);
 
-      const newStreak = result === 'correct' ? locked.current_correct_streak + 1 : 0;
+      const newStreak =
+        result === 'correct' ? locked.current_correct_streak + 1 : 0;
       const longestStreak = Math.max(locked.longest_correct_streak, newStreak);
-      const becameMastered = statusBefore !== 'mastered' && statusAfter === 'mastered';
+      const becameMastered =
+        statusBefore !== 'mastered' && statusAfter === 'mastered';
 
       await tx.reviewAttempt.create({
         data: {
@@ -176,10 +211,14 @@ export class ReviewService {
           firstStudiedAt: locked.first_studied_at ?? now,
           lastReviewAt: now,
           nextReviewAt,
-          masteredAt: becameMastered ? (locked.mastered_at ?? now) : locked.mastered_at,
+          masteredAt: becameMastered
+            ? (locked.mastered_at ?? now)
+            : locked.mastered_at,
           totalReviews: locked.total_reviews + 1,
-          correctReviews: locked.correct_reviews + (result === 'correct' ? 1 : 0),
-          incorrectReviews: locked.incorrect_reviews + (result === 'incorrect' ? 1 : 0),
+          correctReviews:
+            locked.correct_reviews + (result === 'correct' ? 1 : 0),
+          incorrectReviews:
+            locked.incorrect_reviews + (result === 'incorrect' ? 1 : 0),
           currentCorrectStreak: newStreak,
           longestCorrectStreak: longestStreak,
           reviewIntervalDays: intervalDays,
@@ -199,9 +238,17 @@ export class ReviewService {
         });
       }
 
-      const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+      const today = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+      );
       await tx.dailyLearningStat.upsert({
-        where: { userId_languageId_progressDate: { userId, languageId: word.languageId, progressDate: today } },
+        where: {
+          userId_languageId_progressDate: {
+            userId,
+            languageId: word.languageId,
+            progressDate: today,
+          },
+        },
         create: {
           userId,
           languageId: word.languageId,
@@ -225,13 +272,20 @@ export class ReviewService {
         },
       });
 
-      const streakUpdate = this.computeStreakUpdate(profile.lastActivityAt, now, profile.currentStudyStreak);
+      const streakUpdate = this.computeStreakUpdate(
+        profile.lastActivityAt,
+        now,
+        profile.currentStudyStreak,
+      );
       await tx.userLanguageProfile.update({
         where: { userId_languageId: { userId, languageId: word.languageId } },
         data: {
           lastActivityAt: now,
           currentStudyStreak: streakUpdate.currentStudyStreak,
-          longestStudyStreak: Math.max(profile.longestStudyStreak, streakUpdate.currentStudyStreak),
+          longestStudyStreak: Math.max(
+            profile.longestStudyStreak,
+            streakUpdate.currentStudyStreak,
+          ),
         },
       });
 
@@ -253,6 +307,7 @@ export class ReviewService {
         statusAfter,
         nextReviewAt,
         correctAnswer: question?.correctAnswer ?? null,
+        explanation: question?.explanation ?? null,
       };
     });
   }

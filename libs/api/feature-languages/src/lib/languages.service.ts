@@ -42,6 +42,7 @@ export class LanguagesService {
       data: {
         userId,
         languageId: dto.languageId,
+        currentCefrLevel: 'A1',
         targetCefrLevel: dto.targetCefrLevel,
         dailyNewWordLimit: dto.dailyNewWordLimit ?? 10,
         dailyReviewLimit: dto.dailyReviewLimit ?? 30,

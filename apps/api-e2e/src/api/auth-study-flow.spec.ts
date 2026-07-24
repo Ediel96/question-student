@@ -16,11 +16,17 @@ describe('auth + study end-to-end flow', () => {
   let accessToken: string;
   let refreshCookie: string;
   let englishLanguageId: number;
+  let practicedWordId: number;
 
   it('1. registers a new user', async () => {
-    const res = await axios.post('/api/v1/auth/register', { username, email, password });
+    const res = await axios.post('/api/v1/auth/register', {
+      username,
+      email,
+      password,
+    });
     expect(res.status).toBe(201);
     expect(res.data.email).toBe(email);
+    expect(res.data.role).toBe('STUDENT');
     expect(res.data.passwordHash).toBeUndefined();
   });
 
@@ -38,40 +44,69 @@ describe('auth + study end-to-end flow', () => {
   it('3. lists available languages and adds English to the user profile', async () => {
     const languagesRes = await axios.get('/api/v1/languages');
     expect(languagesRes.status).toBe(200);
-    const english = languagesRes.data.find((lang: { languageCode: string }) => lang.languageCode === 'en');
+    const english = languagesRes.data.find(
+      (lang: { languageCode: string }) => lang.languageCode === 'en',
+    );
     expect(english).toBeDefined();
     englishLanguageId = english.id;
 
     const addRes = await axios.post(
       '/api/v1/users/me/languages',
-      { languageId: englishLanguageId, dailyNewWordLimit: 15, dailyReviewLimit: 45 },
+      {
+        languageId: englishLanguageId,
+        dailyNewWordLimit: 15,
+        dailyReviewLimit: 45,
+      },
       { headers: { Authorization: `Bearer ${accessToken}` } },
     );
     expect(addRes.status).toBe(201);
     expect(addRes.data.language.languageCode).toBe('en');
+    expect(addRes.data.currentCefrLevel).toBe('A1');
+  });
+
+  it('prevents a student from using administrator endpoints', async () => {
+    await expect(
+      axios.get('/api/v1/admin/users', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }),
+    ).rejects.toMatchObject({ response: { status: 403 } });
   });
 
   it('4. fetches study/today for the new language', async () => {
-    const res = await axios.get(`/api/v1/study/today?languageId=${englishLanguageId}`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+    const res = await axios.get(
+      `/api/v1/study/today?languageId=${englishLanguageId}`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+    );
     expect(res.status).toBe(200);
     expect(res.data.languageId).toBe(englishLanguageId);
     expect(res.data.newWordsGoal).toBe(15);
   });
 
-  it('5. answers the "cross" exercise and creates a ReviewAttempt', async () => {
+  it('5. answers an A1 exercise and creates a ReviewAttempt', async () => {
+    const wordsRes = await axios.get(
+      `/api/v1/words?languageId=${englishLanguageId}&search=hello&page=1&pageSize=20`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    practicedWordId = wordsRes.data.data[0].id;
     const questionRes = await axios.get(
-      `/api/v1/study/next-question?languageId=${englishLanguageId}&wordId=1`,
+      `/api/v1/study/next-question?languageId=${englishLanguageId}&wordId=${practicedWordId}`,
       { headers: { Authorization: `Bearer ${accessToken}` } },
     );
     expect(questionRes.status).toBe(200);
-    expect(questionRes.data.word).toBe('cross');
+    expect(questionRes.data.word).toBe('hello');
     const { questionId, wordId } = questionRes.data;
 
     const reviewRes = await axios.post(
       '/api/v1/reviews',
-      { wordId, questionId, userAnswer: 'cross', recallLevel: 4, responseTimeSeconds: 3.1 },
+      {
+        wordId,
+        questionId,
+        userAnswer: 'hello',
+        recallLevel: 4,
+        responseTimeSeconds: 3.1,
+      },
       { headers: { Authorization: `Bearer ${accessToken}` } },
     );
     expect(reviewRes.status).toBe(201);
@@ -80,19 +115,25 @@ describe('auth + study end-to-end flow', () => {
   });
 
   it('6. shows the answered attempt in the word history', async () => {
-    const res = await axios.get('/api/v1/progress/words/1/history', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+    const res = await axios.get(
+      `/api/v1/progress/words/${practicedWordId}/history`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+    );
     expect(res.status).toBe(200);
     expect(Array.isArray(res.data)).toBe(true);
     expect(res.data.length).toBeGreaterThanOrEqual(1);
-    expect(res.data[res.data.length - 1].userAnswer).toBe('cross');
+    expect(res.data[res.data.length - 1].userAnswer).toBe('hello');
   });
 
   it('7. reflects the review in the dashboard', async () => {
-    const res = await axios.get(`/api/v1/progress/dashboard?languageId=${englishLanguageId}`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+    const res = await axios.get(
+      `/api/v1/progress/dashboard?languageId=${englishLanguageId}`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+    );
     expect(res.status).toBe(200);
     expect(res.data.totalWordsStarted).toBeGreaterThanOrEqual(1);
     expect(res.data.totalReviews).toBeGreaterThanOrEqual(1);
@@ -102,22 +143,37 @@ describe('auth + study end-to-end flow', () => {
     const res = await axios.post(
       '/api/v1/auth/logout',
       {},
-      { headers: { Authorization: `Bearer ${accessToken}`, Cookie: refreshCookie } },
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Cookie: refreshCookie,
+        },
+      },
     );
     expect(res.status).toBe(204);
 
     await expect(
-      axios.post('/api/v1/auth/refresh', {}, { headers: { Cookie: refreshCookie } }),
+      axios.post(
+        '/api/v1/auth/refresh',
+        {},
+        { headers: { Cookie: refreshCookie } },
+      ),
     ).rejects.toMatchObject({ response: { status: 401 } });
   });
 
   it('rejects access to a protected route without a token', async () => {
-    await expect(axios.get('/api/v1/users/me')).rejects.toMatchObject({ response: { status: 401 } });
+    await expect(axios.get('/api/v1/users/me')).rejects.toMatchObject({
+      response: { status: 401 },
+    });
   });
 
   it('rejects a duplicate registration with the same email', async () => {
     await expect(
-      axios.post('/api/v1/auth/register', { username: `${username}-2`, email, password }),
+      axios.post('/api/v1/auth/register', {
+        username: `${username}-2`,
+        email,
+        password,
+      }),
     ).rejects.toMatchObject({ response: { status: 409 } });
   });
 });

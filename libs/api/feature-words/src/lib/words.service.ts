@@ -1,6 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService, Prisma } from '@language-learning-platform/api-database';
-import { paginate, skipFor, type PaginatedResult } from '@language-learning-platform/api-common';
+import {
+  PrismaService,
+  Prisma,
+} from '@language-learning-platform/api-database';
+import {
+  paginate,
+  skipFor,
+  type PaginatedResult,
+} from '@language-learning-platform/api-common';
+import type { AuthenticatedUser } from '@language-learning-platform/api-auth';
 import { CreateWordDto } from './dto/create-word.dto';
 import { QueryWordsDto } from './dto/query-words.dto';
 import { UpdateWordDto } from './dto/update-word.dto';
@@ -9,12 +17,17 @@ import { UpdateWordDto } from './dto/update-word.dto';
 export class WordsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findMany(userId: number, query: QueryWordsDto): Promise<PaginatedResult<unknown>> {
+  async findMany(
+    user: AuthenticatedUser,
+    query: QueryWordsDto,
+  ): Promise<PaginatedResult<unknown>> {
     const where: Prisma.WordWhereInput = {};
+    const userId = user.id;
 
     if (query.languageId) where.languageId = query.languageId;
     if (query.cefrLevel) where.cefrLevel = query.cefrLevel;
-    if (query.categoryId) where.categories = { some: { categoryId: query.categoryId } };
+    if (query.categoryId)
+      where.categories = { some: { categoryId: query.categoryId } };
     if (query.search) where.word = { contains: query.search };
 
     if (query.status === 'new') {
@@ -30,6 +43,10 @@ export class WordsService {
           OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: new Date() } }],
         },
       };
+    }
+
+    if (user.role === 'STUDENT') {
+      where.AND = [await this.studentWordScope(user.id)];
     }
 
     const page = query.page ?? 1;
@@ -53,44 +70,68 @@ export class WordsService {
     return paginate(words, total, page, pageSize);
   }
 
-  async findOne(userId: number, wordId: number) {
-    const word = await this.prisma.word.findUnique({
-      where: { id: wordId },
+  async findOne(user: AuthenticatedUser, wordId: number) {
+    const word = await this.prisma.word.findFirst({
+      where: {
+        id: wordId,
+        ...(user.role === 'STUDENT'
+          ? { AND: [await this.studentWordScope(user.id)] }
+          : {}),
+      },
       include: {
         translations: true,
         examples: true,
         categories: { include: { category: true } },
-        progress: { where: { userId }, take: 1 },
+        progress: { where: { userId: user.id }, take: 1 },
       },
     });
     if (!word) {
-      throw new NotFoundException({ code: 'WORD_NOT_FOUND', message: 'Word not found.' });
+      throw new NotFoundException({
+        code: 'WORD_NOT_FOUND',
+        message: 'Word not found.',
+      });
     }
     return word;
   }
 
-  async history(userId: number, wordId: number) {
-    await this.findOne(userId, wordId);
+  async history(user: AuthenticatedUser, wordId: number) {
+    await this.findOne(user, wordId);
     return this.prisma.wordStatusHistory.findMany({
-      where: { userId, wordId },
+      where: { userId: user.id, wordId },
       orderBy: { changedAt: 'asc' },
     });
   }
 
-  async create(dto: CreateWordDto) {
+  async create(actorId: number, dto: CreateWordDto) {
     const { categoryIds, ...data } = dto;
-    return this.prisma.word.create({
-      data: {
-        ...data,
-        categories: categoryIds
-          ? { create: categoryIds.map((categoryId) => ({ categoryId })) }
-          : undefined,
-      },
-      include: { categories: { include: { category: true } } },
+    return this.prisma.$transaction(async (tx) => {
+      const word = await tx.word.create({
+        data: {
+          ...data,
+          categories: categoryIds
+            ? { create: categoryIds.map((categoryId) => ({ categoryId })) }
+            : undefined,
+        },
+        include: { categories: { include: { category: true } } },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: actorId,
+          action: 'WORD_CREATED',
+          entityType: 'Word',
+          entityId: String(word.id),
+          changes: {
+            word: word.word,
+            partOfSpeech: word.partOfSpeech,
+            cefrLevel: word.cefrLevel,
+          },
+        },
+      });
+      return word;
     });
   }
 
-  async update(wordId: number, dto: UpdateWordDto) {
+  async update(actorId: number, wordId: number, dto: UpdateWordDto) {
     await this.assertExists(wordId);
     const { categoryIds, ...data } = dto;
 
@@ -101,23 +142,80 @@ export class WordsService {
           data: categoryIds.map((categoryId) => ({ wordId, categoryId })),
         });
       }
-      return tx.word.update({
+      const word = await tx.word.update({
         where: { id: wordId },
         data,
         include: { categories: { include: { category: true } } },
       });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: actorId,
+          action: 'WORD_UPDATED',
+          entityType: 'Word',
+          entityId: String(wordId),
+          changes: {
+            fields: Object.keys(dto),
+          },
+        },
+      });
+      return word;
     });
   }
 
-  async remove(wordId: number): Promise<void> {
+  async remove(actorId: number, wordId: number): Promise<void> {
     await this.assertExists(wordId);
-    await this.prisma.word.delete({ where: { id: wordId } });
+    await this.prisma.$transaction(async (tx) => {
+      const word = await tx.word.delete({ where: { id: wordId } });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: actorId,
+          action: 'WORD_DELETED',
+          entityType: 'Word',
+          entityId: String(wordId),
+          changes: {
+            word: word.word,
+            partOfSpeech: word.partOfSpeech,
+          },
+        },
+      });
+    });
   }
 
   private async assertExists(wordId: number): Promise<void> {
-    const exists = await this.prisma.word.findUnique({ where: { id: wordId }, select: { id: true } });
+    const exists = await this.prisma.word.findUnique({
+      where: { id: wordId },
+      select: { id: true },
+    });
     if (!exists) {
-      throw new NotFoundException({ code: 'WORD_NOT_FOUND', message: 'Word not found.' });
+      throw new NotFoundException({
+        code: 'WORD_NOT_FOUND',
+        message: 'Word not found.',
+      });
     }
+  }
+
+  private async studentWordScope(
+    userId: number,
+  ): Promise<Prisma.WordWhereInput> {
+    const profiles = await this.prisma.userLanguageProfile.findMany({
+      where: { userId, isActive: true },
+      select: { languageId: true, currentCefrLevel: true },
+    });
+    const orderedLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
+    return {
+      OR: profiles.flatMap((profile) => {
+        const index = orderedLevels.indexOf(
+          profile.currentCefrLevel as (typeof orderedLevels)[number],
+        );
+        return index < 0
+          ? []
+          : [
+              {
+                languageId: profile.languageId,
+                cefrLevel: { in: orderedLevels.slice(0, index + 1) },
+              },
+            ];
+      }),
+    };
   }
 }

@@ -1,4 +1,16 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '@language-learning-platform/api-auth';
 import type { AuthenticatedUser } from '@language-learning-platform/api-auth';
@@ -13,37 +25,56 @@ export class WordsController {
   constructor(private readonly wordsService: WordsService) {}
 
   @Get()
-  async findMany(@CurrentUser() user: AuthenticatedUser, @Query() query: QueryWordsDto) {
-    return this.wordsService.findMany(user.id, query);
+  async findMany(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: QueryWordsDto,
+  ) {
+    return this.wordsService.findMany(user, query);
   }
 
   @Get(':id')
-  async findOne(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number) {
-    return this.wordsService.findOne(user.id, id);
+  async findOne(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.wordsService.findOne(user, id);
   }
 
   @Get(':id/history')
-  async history(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number) {
-    return this.wordsService.history(user.id, id);
+  async history(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.wordsService.history(user, id);
   }
 
   @Roles('ADMIN')
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  async create(@Body() dto: CreateWordDto) {
-    return this.wordsService.create(dto);
+  async create(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CreateWordDto,
+  ) {
+    return this.wordsService.create(user.id, dto);
   }
 
   @Roles('ADMIN')
   @Patch(':id')
-  async update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateWordDto) {
-    return this.wordsService.update(id, dto);
+  async update(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateWordDto,
+  ) {
+    return this.wordsService.update(user.id, id, dto);
   }
 
   @Roles('ADMIN')
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseIntPipe) id: number): Promise<void> {
-    await this.wordsService.remove(id);
+  async remove(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<void> {
+    await this.wordsService.remove(user.id, id);
   }
 }

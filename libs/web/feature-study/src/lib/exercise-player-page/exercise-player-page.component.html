@@ -163,8 +163,8 @@
                     : 'Not quite'
               }}
             </h1>
-            @if (question()?.explanation) {
-              <p class="exercise__explanation">{{ question()!.explanation }}</p>
+            @if (r.explanation) {
+              <p class="exercise__explanation">{{ r.explanation }}</p>
             }
             @if (r.correctAnswer && r.result !== 'correct') {
               <p class="exercise__correct-answer">

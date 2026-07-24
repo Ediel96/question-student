@@ -108,7 +108,7 @@ runner for both apps, TS is pinned to the newest version inside that range.
   and a new row/cookie is issued. Reuse of an already-revoked token revokes
   the entire token family for that user (replay-detection).
 - `POST /auth/logout` revokes the current refresh token; `POST
-  /auth/logout-all` revokes every non-revoked token for the user (also
+/auth/logout-all` revokes every non-revoked token for the user (also
   triggered automatically on password change).
 - **Rate limiting**: `@nestjs/throttler` on `/auth/login`,
   `/auth/forgot-password`, `/auth/reset-password`.
@@ -120,7 +120,7 @@ runner for both apps, TS is pinned to the newest version inside that range.
   reset token is generated only if the user exists, and only its hash is
   stored in `password_reset_tokens` with an expiry.
 - `helmet()` for HTTP headers, global `ValidationPipe({ whitelist: true,
-  forbidNonWhitelisted: true, transform: true })`, class-validator DTOs on
+forbidNonWhitelisted: true, transform: true })`, class-validator DTOs on
   every input boundary, CORS restricted to `WEB_ORIGIN`.
 - Logs are structured (Nest's logger) and never include request bodies for
   `/auth/*` routes or any field named `password`/`token`.
@@ -161,7 +161,7 @@ branch (see `docs/implementation-plan.md` phase 8).
 
 - Prefix `/api/v1`.
 - Success list responses: `{ data, meta: { page, pageSize, total,
-  totalPages } }`.
+totalPages } }`.
 - Errors: `{ statusCode, code, message, details, timestamp, path }`,
   produced by a single global `AllExceptionsFilter` so every error path is
   consistent.
@@ -195,15 +195,29 @@ judgment call.
   IDs stay JSON-serializable without `BigInt` handling throughout the API,
   DTOs, and Angular app. `INT UNSIGNED` supports ~4.29 billion rows per
   table, far beyond MVP scale.
+- **Sense-specific word uniqueness** — the source schema keyed words by
+  `(language, word, part of speech)`, which cannot represent entries such as
+  “bank (money)” at A1 and “bank (river)” at B1. `Word.senseLabel` extends
+  that key so CEFR metadata and later definitions remain attached to the
+  correct lexical sense.
 - **CHECK constraints enforced in application code, not SQL** — Prisma's
   schema language has no CHECK constraint syntax. Range/date-ordering rules
   (`recallLevel` 0–5, `difficulty` 1–5, `targetDate >= startDate`,
   `targetWordCount > 0`) are enforced by class-validator DTOs and domain
   services instead, consistent with the architecture rule that business
   rules live in backend services, not the database.
-- **`refresh_tokens` table and `User.role`** — additions required by spec
-  §5/§7 that don't exist in the original SQL (rotating refresh tokens,
-  basic `USER`/`ADMIN` roles).
+- **RBAC and classroom model** — `users.role` stores exactly one primary
+  `STUDENT`/`TEACHER`/`ADMIN` role. `user_role_memberships` mirrors that
+  role and can hold additional memberships, but the guard intentionally
+  authorizes only the primary role until multi-role behavior is explicitly
+  enabled. Teacher/student access is constrained by direct assignments or
+  shared class groups. Administrative mutations and global vocabulary
+  changes write `audit_logs`.
+- **Controlled CEFR progression** — students can modify targets and study
+  limits but not `currentCefrLevel`. Teachers submit
+  `level_change_proposals`; only an administrator decision updates the
+  profile. Requirements are configurable per language and transition in
+  `cefr_level_requirements`.
 - **`user_language_profiles.started_at` default** — the original SQL uses
   `DEFAULT (CURRENT_DATE)`. Prisma's `@default(now())` on a `@db.Date`
   column generates a `CURRENT_TIMESTAMP`-style default that MySQL rejects
