@@ -1,6 +1,18 @@
 <div class="dashboard">
   <header class="dashboard__header">
-    <h1>{{ greeting() }}, {{ authStore.currentUser()?.displayName || authStore.currentUser()?.username }}</h1>
+    <div>
+      <p class="dashboard__eyebrow">Your learning space</p>
+      <h1>
+        {{ greeting() }},
+        {{
+          authStore.currentUser()?.displayName ||
+            authStore.currentUser()?.username
+        }}
+      </h1>
+      <p class="dashboard__intro">
+        Keep your momentum with one focused session at a time.
+      </p>
+    </div>
 
     @if (languageStore.profiles().length > 0) {
       <mat-form-field appearance="outline" class="dashboard__language-select">
@@ -10,7 +22,9 @@
           (selectionChange)="onLanguageChange($event.value)"
         >
           @for (profile of languageStore.profiles(); track profile.languageId) {
-            <mat-option [value]="profile.languageId">{{ profile.language.languageName }}</mat-option>
+            <mat-option [value]="profile.languageId">{{
+              profile.language.languageName
+            }}</mat-option>
           }
         </mat-select>
       </mat-form-field>
@@ -18,49 +32,143 @@
   </header>
 
   @if (loading()) {
-    <llp-empty-state icon="hourglass_top" title="Loading your dashboard&hellip;" />
+    <div
+      class="dashboard__skeleton"
+      role="status"
+      aria-label="Loading dashboard"
+    >
+      <span class="llp-skeleton dashboard__skeleton-hero"></span>
+      <span class="llp-skeleton"></span>
+      <span class="llp-skeleton"></span>
+      <span class="llp-skeleton"></span>
+    </div>
   } @else if (!languageStore.selectedLanguageId()) {
-    <llp-empty-state icon="translate" title="No language yet" message="Add a language to start studying.">
-      <a mat-flat-button color="primary" routerLink="/languages">Add a language</a>
+    <llp-empty-state
+      icon="translate"
+      title="No language yet"
+      message="Add a language to start studying."
+    >
+      <a mat-flat-button color="primary" routerLink="/languages"
+        >Add a language</a
+      >
+    </llp-empty-state>
+  } @else if (loadError()) {
+    <llp-empty-state
+      icon="cloud_off"
+      title="We couldn't load your dashboard"
+      message="Check your connection and try again."
+    >
+      <button
+        mat-flat-button
+        type="button"
+        (click)="onLanguageChange(languageStore.selectedLanguageId()!)"
+      >
+        <mat-icon>refresh</mat-icon>
+        Try again
+      </button>
     </llp-empty-state>
   } @else if (dashboard()) {
-    <section class="dashboard__stats">
-      <llp-stat-card label="Words started" [value]="dashboard()!.totalWordsStarted" />
-      <llp-stat-card label="Mastered" [value]="dashboard()!.masteredWords" />
-      <llp-stat-card label="Reviews due" [value]="dashboard()!.reviewsDue" />
-      <llp-stat-card
-        label="Accuracy"
-        [value]="dashboard()!.accuracyPercentage !== null ? dashboard()!.accuracyPercentage + '%' : '—'"
-      />
+    <section class="dashboard__continue" aria-labelledby="continue-title">
+      <div>
+        <span class="dashboard__section-kicker">Recommended next</span>
+        <h2 id="continue-title">
+          Continue studying {{ dashboard()!.languageName }}
+        </h2>
+        <p>
+          {{ dashboard()!.reviewsDue }} reviews are ready · Current level
+          {{ dashboard()!.currentCefrLevel }}
+        </p>
+      </div>
+      <a mat-flat-button routerLink="/study">
+        Continue studying
+        <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+      </a>
     </section>
 
-    <section class="dashboard__meta">
-      <span>Current streak: <strong>{{ dashboard()!.currentStudyStreak }} days</strong></span>
-      <span>Study time: <strong>{{ (dashboard()!.totalStudyMinutes / 60) | number: '1.0-1' }} hours</strong></span>
+    <section class="dashboard__stats" aria-label="Learning summary">
+      <article class="dashboard__stat dashboard__stat--due">
+        <span class="dashboard__stat-icon"
+          ><mat-icon aria-hidden="true">schedule</mat-icon></span
+        >
+        <span class="dashboard__stat-label">Reviews due</span>
+        <strong>{{ dashboard()!.reviewsDue }}</strong>
+        <span>Ready to practise</span>
+      </article>
+      <article class="dashboard__stat">
+        <span class="dashboard__stat-icon"
+          ><mat-icon aria-hidden="true">verified</mat-icon></span
+        >
+        <span class="dashboard__stat-label">Words mastered</span>
+        <strong>{{ dashboard()!.masteredWords }}</strong>
+        <span>
+          {{
+            dashboard()!.accuracyPercentage !== null
+              ? dashboard()!.accuracyPercentage + '% accuracy · '
+              : ''
+          }}
+          {{ dashboard()!.totalWordsStarted }} started
+        </span>
+      </article>
+      <article class="dashboard__stat">
+        <span class="dashboard__stat-icon dashboard__stat-icon--streak"
+          ><mat-icon aria-hidden="true">local_fire_department</mat-icon></span
+        >
+        <span class="dashboard__stat-label">Current streak</span>
+        <strong>{{ dashboard()!.currentStudyStreak }} days</strong>
+        <span>Best: {{ dashboard()!.longestStudyStreak }} days</span>
+      </article>
     </section>
 
     @if (activeGoal()) {
-      <section class="dashboard__goal">
-        <h2>Goal: {{ activeGoal()!.goalName }}</h2>
-        <mat-progress-bar mode="determinate" [value]="goalProgressPercent()"></mat-progress-bar>
+      <section class="dashboard__goal" aria-labelledby="goal-title">
+        <div class="dashboard__section-heading">
+          <div>
+            <span class="dashboard__section-kicker">Active learning goal</span>
+            <h2 id="goal-title">{{ activeGoal()!.goalName }}</h2>
+          </div>
+          <strong>{{ goalProgressPercent() }}%</strong>
+        </div>
+        <mat-progress-bar
+          mode="determinate"
+          [value]="goalProgressPercent()"
+          [attr.aria-label]="'Goal progress ' + goalProgressPercent() + '%'"
+        ></mat-progress-bar>
         <p>
-          {{ goalProgressPercent() }}% &middot; {{ dashboard()!.masteredWords }} mastered &middot;
-          {{ activeGoal()!.targetWordCount - dashboard()!.masteredWords }} remaining
+          {{ dashboard()!.masteredWords }} mastered ·
+          {{ activeGoal()!.targetWordCount - dashboard()!.masteredWords }}
+          remaining
         </p>
       </section>
     }
 
-    @if (timeline().length > 0) {
-      <section class="dashboard__chart">
-        <canvas
-          baseChart
-          [data]="chartData()"
-          [options]="chartOptions"
-          type="line"
-        ></canvas>
+    @if (recentTimeline().length > 0) {
+      <section class="dashboard__recent" aria-labelledby="recent-title">
+        <div class="dashboard__section-heading">
+          <div>
+            <span class="dashboard__section-kicker">Recent progress</span>
+            <h2 id="recent-title">Your latest study days</h2>
+          </div>
+          <a mat-button routerLink="/progress">View progress</a>
+        </div>
+        <ul>
+          @for (point of recentTimeline(); track point.progressDate) {
+            <li>
+              <span class="dashboard__recent-date">{{
+                point.progressDate | date: 'EEE, MMM d'
+              }}</span>
+              <span
+                ><mat-icon aria-hidden="true">library_books</mat-icon
+                >{{ point.wordsReviewed }} reviewed</span
+              >
+              <span
+                ><mat-icon aria-hidden="true">workspace_premium</mat-icon
+                >{{ point.wordsMastered }} mastered</span
+              >
+              <strong>{{ point.studyMinutes }} min</strong>
+            </li>
+          }
+        </ul>
       </section>
     }
-
-    <a mat-flat-button color="primary" class="dashboard__cta" routerLink="/study">Continue studying</a>
   }
 </div>

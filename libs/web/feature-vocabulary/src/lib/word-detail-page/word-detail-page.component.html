@@ -1,101 +1,225 @@
 @if (loading()) {
-  <llp-empty-state icon="hourglass_top" title="Loading word&hellip;" />
+  <div
+    class="word-detail__skeleton"
+    role="status"
+    aria-label="Loading word details"
+  >
+    <span class="llp-skeleton word-detail__skeleton-title"></span>
+    <span class="llp-skeleton"></span>
+    <span class="llp-skeleton"></span>
+    <span class="llp-skeleton word-detail__skeleton-panel"></span>
+  </div>
 } @else if (word(); as w) {
-  <div class="word-detail">
+  <article class="word-detail">
     <a routerLink="/vocabulary" class="word-detail__back">
-      <mat-icon>arrow_back</mat-icon>
+      <mat-icon aria-hidden="true">arrow_back</mat-icon>
       Back to vocabulary
     </a>
 
     <header class="word-detail__header">
       <div>
-        <h1>{{ w.word }} <span class="word-detail__pos">({{ w.partOfSpeech }})</span></h1>
+        <div class="word-detail__meta">
+          <span>{{ w.partOfSpeech }}</span>
+          @if (w.cefrLevel) {
+            <span>CEFR {{ w.cefrLevel }}</span>
+          }
+        </div>
+        <h1>{{ w.word }}</h1>
         @if (w.pronunciation) {
-          <p class="word-detail__pronunciation">{{ w.pronunciation }}</p>
+          <p class="word-detail__pronunciation" aria-label="Pronunciation">
+            {{ w.pronunciation }}
+          </p>
         }
       </div>
-      <button mat-flat-button color="primary" (click)="practice()">Practice</button>
+      <button mat-flat-button (click)="practice()">
+        <mat-icon>school</mat-icon>
+        Practice
+      </button>
     </header>
 
-    @if (w.definitionInTargetLanguage) {
-      <p class="word-detail__definition">{{ w.definitionInTargetLanguage }}</p>
-    }
+    <div class="word-detail__layout">
+      <div class="word-detail__main">
+        <section
+          class="word-detail__section"
+          aria-labelledby="definition-title"
+        >
+          <p class="word-detail__section-label" id="definition-title">
+            Definition
+          </p>
+          <p class="word-detail__definition">
+            {{ w.definitionInTargetLanguage || 'No definition available yet.' }}
+          </p>
+        </section>
 
-    @if (w.translations.length > 0) {
-      <section>
-        <h2>Translations</h2>
-        <ul>
-          @for (translation of w.translations; track translation.id) {
-            <li>{{ translation.meaning }} @if (translation.usageNote) {
-              <span class="word-detail__muted"> — {{ translation.usageNote }}</span>
-            }</li>
-          }
-        </ul>
-      </section>
-    }
-
-    @if (w.examples.length > 0) {
-      <section>
-        <h2>Examples</h2>
-        <ul>
-          @for (example of w.examples; track example.id) {
-            <li>
-              {{ example.sentence }}
-              @if (example.translatedSentence) {
-                <div class="word-detail__muted">{{ example.translatedSentence }}</div>
+        <section
+          class="word-detail__section"
+          aria-labelledby="translations-title"
+        >
+          <h2 id="translations-title">Translations</h2>
+          @if (w.translations.length > 0) {
+            <ul class="word-detail__translations">
+              @for (translation of w.translations; track translation.id) {
+                <li>
+                  <mat-icon aria-hidden="true">translate</mat-icon>
+                  <span>
+                    <strong>{{ translation.meaning }}</strong>
+                    @if (translation.usageNote) {
+                      <small>{{ translation.usageNote }}</small>
+                    }
+                  </span>
+                </li>
               }
-            </li>
+            </ul>
+          } @else {
+            <p class="word-detail__muted">No translations available yet.</p>
           }
-        </ul>
-      </section>
-    }
+        </section>
 
-    @if (w.categories.length > 0) {
-      <mat-chip-set>
-        @for (wordCategory of w.categories; track wordCategory.category.id) {
-          <mat-chip>{{ wordCategory.category.name }}</mat-chip>
+        <section class="word-detail__section" aria-labelledby="examples-title">
+          <h2 id="examples-title">Examples</h2>
+          @if (w.examples.length > 0) {
+            <ol class="word-detail__examples">
+              @for (example of w.examples; track example.id) {
+                <li>
+                  <p>{{ example.sentence }}</p>
+                  @if (example.translatedSentence) {
+                    <p>{{ example.translatedSentence }}</p>
+                  }
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="word-detail__muted">
+              No example sentences available yet.
+            </p>
+          }
+        </section>
+
+        @if (w.categories.length > 0) {
+          <mat-chip-set aria-label="Word categories">
+            @for (
+              wordCategory of w.categories;
+              track wordCategory.category.id
+            ) {
+              <mat-chip>{{ wordCategory.category.name }}</mat-chip>
+            }
+          </mat-chip-set>
         }
-      </mat-chip-set>
-    }
+      </div>
 
-    @if (w.progress[0]; as progress) {
-      <section class="word-detail__progress">
-        <h2>Your progress</h2>
-        <dl>
-          <dt>Status</dt>
-          <dd>{{ progress.learningStatus }}</dd>
-          <dt>Total reviews</dt>
-          <dd>{{ progress.totalReviews }}</dd>
-          <dt>Correct reviews</dt>
-          <dd>{{ progress.correctReviews }}</dd>
-          <dt>Current streak</dt>
-          <dd>{{ progress.currentCorrectStreak }}</dd>
-          @if (progress.nextReviewAt) {
-            <dt>Next review</dt>
-            <dd>{{ progress.nextReviewAt | date: 'medium' }}</dd>
-          }
-        </dl>
-      </section>
-    }
+      <aside class="word-detail__progress" aria-labelledby="progress-title">
+        <p class="word-detail__section-label" id="progress-title">
+          Learning status
+        </p>
+        @if (w.progress[0]; as progress) {
+          <div class="word-detail__status">
+            <mat-icon aria-hidden="true">{{
+              progress.learningStatus === 'mastered'
+                ? 'verified'
+                : 'progress_activity'
+            }}</mat-icon>
+            {{ statusLabel(progress.learningStatus) }}
+          </div>
+          <dl>
+            <div>
+              <dt>Accuracy</dt>
+              <dd>{{ accuracy() !== null ? accuracy() + '%' : '—' }}</dd>
+            </div>
+            <div>
+              <dt>Total reviews</dt>
+              <dd>{{ progress.totalReviews }}</dd>
+            </div>
+            <div>
+              <dt>Correct reviews</dt>
+              <dd>{{ progress.correctReviews }}</dd>
+            </div>
+            <div>
+              <dt>Next review</dt>
+              <dd>
+                {{
+                  progress.nextReviewAt
+                    ? (progress.nextReviewAt | date: 'MMM d, y')
+                    : 'Not scheduled'
+                }}
+              </dd>
+            </div>
+          </dl>
+        } @else {
+          <div class="word-detail__status">
+            <mat-icon aria-hidden="true">fiber_new</mat-icon>
+            New
+          </div>
+          <p class="word-detail__muted">
+            Practice this word to begin tracking progress.
+          </p>
+        }
+      </aside>
+    </div>
 
-    @if (history().length > 0) {
-      <section class="word-detail__history">
-        <h2>History</h2>
+    <section class="word-detail__history" aria-labelledby="history-title">
+      <div>
+        <p class="word-detail__section-label">Review activity</p>
+        <h2 id="history-title">Chronological history</h2>
+      </div>
+      @if (chronologicalHistory().length > 0) {
         <ol>
-          @for (attempt of history(); track attempt.id) {
+          @for (attempt of chronologicalHistory(); track attempt.id) {
             <li>
-              <span class="word-detail__history-date">{{ attempt.reviewedAt | date: 'MMM d' }}</span>
-              <span>{{ attempt.question?.exerciseType?.exerciseName ?? 'Review' }}</span>
-              <span [class.word-detail__correct]="attempt.result === 'correct'" [class.word-detail__incorrect]="attempt.result === 'incorrect'">
-                {{ attempt.result }}
+              <span
+                class="word-detail__history-marker"
+                [attr.data-result]="attempt.result"
+              >
+                <mat-icon aria-hidden="true">{{
+                  attempt.result === 'correct'
+                    ? 'check'
+                    : attempt.result === 'partial'
+                      ? 'remove'
+                      : 'close'
+                }}</mat-icon>
               </span>
-              <span class="word-detail__muted">{{ attempt.statusBefore ?? 'new' }} → {{ attempt.statusAfter }}</span>
+              <div>
+                <strong>{{
+                  attempt.result === 'correct'
+                    ? 'Correct answer'
+                    : attempt.result === 'partial'
+                      ? 'Partially correct'
+                      : 'Incorrect answer'
+                }}</strong>
+                <span
+                  >{{
+                    attempt.question?.exerciseType?.exerciseName ?? 'Review'
+                  }}
+                  · {{ attempt.statusBefore ?? 'new' }} →
+                  {{ attempt.statusAfter }}</span
+                >
+              </div>
+              <time [attr.datetime]="attempt.reviewedAt">{{
+                attempt.reviewedAt | date: 'MMM d, y · h:mm a'
+              }}</time>
             </li>
           }
         </ol>
-      </section>
-    }
-  </div>
+      } @else {
+        <p class="word-detail__muted">
+          No reviews yet. Your activity will appear here after your first
+          practice.
+        </p>
+      }
+    </section>
+  </article>
 } @else {
-  <llp-empty-state icon="error_outline" title="Word not found" />
+  <llp-empty-state
+    icon="cloud_off"
+    title="Word not found"
+    [message]="
+      loadError()
+        ? 'The word may be unavailable, or your connection was interrupted.'
+        : 'This word is no longer available.'
+    "
+  >
+    <button mat-flat-button type="button" (click)="retry()">
+      <mat-icon>refresh</mat-icon>
+      Try again
+    </button>
+  </llp-empty-state>
 }

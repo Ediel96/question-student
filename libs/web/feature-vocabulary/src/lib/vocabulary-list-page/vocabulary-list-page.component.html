@@ -1,6 +1,10 @@
 <div class="vocabulary">
   <header class="vocabulary__header">
-    <h1>Vocabulary</h1>
+    <div>
+      <p class="vocabulary__eyebrow">Word library</p>
+      <h1>Vocabulary</h1>
+      <p>Search, filter and review every word in your learning journey.</p>
+    </div>
     @if (languageStore.profiles().length > 0) {
       <mat-form-field appearance="outline" class="vocabulary__field">
         <mat-label>Language</mat-label>
@@ -9,33 +13,47 @@
           (selectionChange)="onLanguageChange($event.value)"
         >
           @for (profile of languageStore.profiles(); track profile.languageId) {
-            <mat-option [value]="profile.languageId">{{ profile.language.languageName }}</mat-option>
+            <mat-option [value]="profile.languageId">{{
+              profile.language.languageName
+            }}</mat-option>
           }
         </mat-select>
       </mat-form-field>
     }
   </header>
 
-  <section class="vocabulary__filters">
+  <section class="vocabulary__filters" aria-label="Vocabulary filters">
     <mat-form-field appearance="outline" class="vocabulary__field">
       <mat-label>Search</mat-label>
-      <input matInput [ngModel]="search()" (ngModelChange)="onSearchChange($event)" placeholder="e.g. cross" />
+      <input
+        matInput
+        [ngModel]="search()"
+        (ngModelChange)="onSearchChange($event)"
+        placeholder="e.g. cross"
+        aria-label="Search vocabulary"
+      />
       <mat-icon matSuffix>search</mat-icon>
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="vocabulary__field">
       <mat-label>Status</mat-label>
-      <mat-select [(ngModel)]="statusFilter" (selectionChange)="onFilterChange()">
+      <mat-select
+        [(ngModel)]="statusFilter"
+        (selectionChange)="onFilterChange()"
+      >
         <mat-option [value]="null">Any</mat-option>
         @for (status of statuses; track status) {
-          <mat-option [value]="status">{{ status }}</mat-option>
+          <mat-option [value]="status">{{ formatStatus(status) }}</mat-option>
         }
       </mat-select>
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="vocabulary__field">
       <mat-label>Category</mat-label>
-      <mat-select [(ngModel)]="categoryFilter" (selectionChange)="onFilterChange()">
+      <mat-select
+        [(ngModel)]="categoryFilter"
+        (selectionChange)="onFilterChange()"
+      >
         <mat-option [value]="null">Any</mat-option>
         @for (category of categories(); track category.id) {
           <mat-option [value]="category.id">{{ category.name }}</mat-option>
@@ -44,18 +62,119 @@
     </mat-form-field>
 
     <mat-chip-listbox aria-label="Due filter">
-      <mat-chip-option [selected]="dueOnly()" (click)="dueOnly.set(!dueOnly()); onFilterChange()">
+      <mat-chip-option
+        [selected]="dueOnly()"
+        (click)="dueOnly.set(!dueOnly()); onFilterChange()"
+      >
         Due for review
       </mat-chip-option>
     </mat-chip-listbox>
+
+    @if (search() || statusFilter() || categoryFilter() || dueOnly()) {
+      <button mat-button type="button" (click)="clearFilters()">
+        <mat-icon>filter_alt_off</mat-icon>
+        Clear filters
+      </button>
+    }
   </section>
 
   @if (loading()) {
-    <llp-empty-state icon="hourglass_top" title="Loading vocabulary&hellip;" />
+    <div
+      class="vocabulary__skeleton"
+      role="status"
+      aria-label="Loading vocabulary"
+    >
+      @for (item of [1, 2, 3, 4, 5]; track item) {
+        <span class="llp-skeleton"></span>
+      }
+    </div>
+  } @else if (loadError()) {
+    <llp-empty-state
+      icon="cloud_off"
+      title="We couldn't load your vocabulary"
+      message="Check your connection and try again."
+    >
+      <button mat-flat-button type="button" (click)="retry()">
+        <mat-icon>refresh</mat-icon>
+        Try again
+      </button>
+    </llp-empty-state>
   } @else if (words().length === 0) {
-    <llp-empty-state icon="menu_book" title="No words found" message="Try adjusting your filters." />
+    <llp-empty-state
+      icon="menu_book"
+      title="No words found"
+      message="Try changing or clearing your current filters."
+    >
+      <button mat-stroked-button type="button" (click)="clearFilters()">
+        Clear filters
+      </button>
+    </llp-empty-state>
   } @else {
-    <ul class="vocabulary__list">
+    <div class="vocabulary__table-wrap">
+      <table mat-table [dataSource]="words()" aria-label="Vocabulary words">
+        <ng-container matColumnDef="word">
+          <th mat-header-cell *matHeaderCellDef>Word</th>
+          <td mat-cell *matCellDef="let word">
+            <strong>{{ word.word }}</strong>
+            <span
+              >{{ word.pronunciation || 'No pronunciation' }} ·
+              {{ word.partOfSpeech }}</span
+            >
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="translation">
+          <th mat-header-cell *matHeaderCellDef>Translation</th>
+          <td mat-cell *matCellDef="let word">
+            {{ word.translations[0]?.meaning || '—' }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="level">
+          <th mat-header-cell *matHeaderCellDef>Level</th>
+          <td mat-cell *matCellDef="let word">{{ word.cefrLevel || '—' }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Status</th>
+          <td mat-cell *matCellDef="let word">
+            <span
+              class="vocabulary__status"
+              [attr.data-status]="statusOf(word)"
+            >
+              <mat-icon aria-hidden="true">{{
+                statusOf(word) === 'mastered'
+                  ? 'verified'
+                  : statusOf(word) === 'not_recognized'
+                    ? 'error_outline'
+                    : 'progress_activity'
+              }}</mat-icon>
+              {{ statusLabel(word) }}
+            </span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="action">
+          <th mat-header-cell *matHeaderCellDef>
+            <span class="vocabulary__sr-only">Action</span>
+          </th>
+          <td mat-cell *matCellDef="let word">
+            <a
+              mat-icon-button
+              [routerLink]="['/vocabulary', word.id]"
+              [attr.aria-label]="'View details for ' + word.word"
+            >
+              <mat-icon>arrow_forward</mat-icon>
+            </a>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+      </table>
+    </div>
+
+    <ul class="vocabulary__cards">
       @for (word of words(); track word.id) {
         <li>
           <a class="vocabulary__card" [routerLink]="['/vocabulary', word.id]">
@@ -63,14 +182,28 @@
               <span class="vocabulary__word">{{ word.word }}</span>
               <span class="vocabulary__pos">{{ word.partOfSpeech }}</span>
               @if (word.pronunciation) {
-                <span class="vocabulary__pronunciation">{{ word.pronunciation }}</span>
+                <span class="vocabulary__pronunciation">{{
+                  word.pronunciation
+                }}</span>
               }
             </div>
             @if (word.translations[0]) {
-              <span class="vocabulary__translation">{{ word.translations[0].meaning }}</span>
+              <span class="vocabulary__translation">{{
+                word.translations[0].meaning
+              }}</span>
             }
-            <span class="vocabulary__status" [attr.data-status]="statusOf(word)">
-              {{ statusOf(word) }}
+            <span
+              class="vocabulary__status"
+              [attr.data-status]="statusOf(word)"
+            >
+              <mat-icon aria-hidden="true">{{
+                statusOf(word) === 'mastered'
+                  ? 'verified'
+                  : statusOf(word) === 'not_recognized'
+                    ? 'error_outline'
+                    : 'progress_activity'
+              }}</mat-icon>
+              {{ statusLabel(word) }}
             </span>
           </a>
         </li>
@@ -82,6 +215,7 @@
       [pageSize]="pageSize"
       [pageIndex]="page() - 1"
       [pageSizeOptions]="[20]"
+      aria-label="Vocabulary pagination"
       (page)="onPage($event)"
     ></mat-paginator>
   }

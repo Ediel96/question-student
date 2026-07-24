@@ -1,19 +1,31 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  HostListener,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import {
   type NextQuestion,
   type RecordReviewResponse,
   StudyApiService,
 } from '@language-learning-platform/web-data-access';
-import { RECALL_LEVELS, RECALL_LEVEL_LABELS } from '@language-learning-platform/shared-constants';
+import {
+  RECALL_LEVELS,
+  RECALL_LEVEL_LABELS,
+} from '@language-learning-platform/shared-constants';
 import { EmptyStateComponent } from '@language-learning-platform/web-ui';
 
-type Phase = 'loading' | 'answering' | 'rating' | 'result' | 'done';
+type Phase = 'loading' | 'answering' | 'rating' | 'result' | 'done' | 'error';
 
 @Component({
   selector: 'llp-exercise-player-page',
@@ -25,6 +37,8 @@ type Phase = 'loading' | 'answering' | 'rating' | 'result' | 'done';
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    MatIconModule,
+    MatProgressBarModule,
     EmptyStateComponent,
   ],
   templateUrl: './exercise-player-page.component.html',
@@ -55,16 +69,39 @@ export class ExercisePlayerPageComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     const params = this.route.snapshot.queryParamMap;
     this.languageId = Number(params.get('languageId'));
-    this.wordIdOverride = params.get('wordId') ? Number(params.get('wordId')) : undefined;
+    this.wordIdOverride = params.get('wordId')
+      ? Number(params.get('wordId'))
+      : undefined;
 
     if (!this.languageId) {
       this.phase.set('done');
       return;
     }
 
-    const session = await this.studyApi.startSession(this.languageId);
-    this.sessionId = session.id;
-    await this.loadNextQuestion();
+    try {
+      const session = await this.studyApi.startSession(this.languageId);
+      this.sessionId = session.id;
+      await this.loadNextQuestion();
+    } catch {
+      this.phase.set('error');
+    }
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  handleKeyboardShortcut(event: KeyboardEvent): void {
+    if (
+      this.phase() !== 'answering' ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    )
+      return;
+    const optionIndex = Number(event.key) - 1;
+    const option = this.question()?.options[optionIndex];
+    if (option) {
+      event.preventDefault();
+      this.selectOption(option.text);
+    }
   }
 
   selectOption(text: string): void {
@@ -85,17 +122,21 @@ export class ExercisePlayerPageComponent implements OnInit {
     this.selectedRecallLevel.set(level);
     const responseTimeSeconds = (Date.now() - this.questionShownAt) / 1000;
 
-    const result = await this.studyApi.recordReview({
-      wordId: question.wordId,
-      questionId: question.questionId,
-      studySessionId: this.sessionId,
-      userAnswer: this.submittedAnswer(),
-      recallLevel: level,
-      responseTimeSeconds,
-    });
+    try {
+      const result = await this.studyApi.recordReview({
+        wordId: question.wordId,
+        questionId: question.questionId,
+        studySessionId: this.sessionId,
+        userAnswer: this.submittedAnswer(),
+        recallLevel: level,
+        responseTimeSeconds,
+      });
 
-    this.result.set(result);
-    this.phase.set('result');
+      this.result.set(result);
+      this.phase.set('result');
+    } catch {
+      this.phase.set('error');
+    }
   }
 
   async nextWord(): Promise<void> {
@@ -117,14 +158,21 @@ export class ExercisePlayerPageComponent implements OnInit {
     this.selectedRecallLevel.set(null);
     this.result.set(null);
 
-    const next = await this.studyApi.nextQuestion(this.languageId, this.wordIdOverride);
-    if (!next) {
-      this.phase.set('done');
-      return;
-    }
+    try {
+      const next = await this.studyApi.nextQuestion(
+        this.languageId,
+        this.wordIdOverride,
+      );
+      if (!next) {
+        this.phase.set('done');
+        return;
+      }
 
-    this.question.set(next);
-    this.questionShownAt = Date.now();
-    this.phase.set('answering');
+      this.question.set(next);
+      this.questionShownAt = Date.now();
+      this.phase.set('answering');
+    } catch {
+      this.phase.set('error');
+    }
   }
 }

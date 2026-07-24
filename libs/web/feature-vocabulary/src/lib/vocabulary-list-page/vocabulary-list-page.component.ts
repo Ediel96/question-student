@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -8,6 +14,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
+import { MatTableModule } from '@angular/material/table';
 import {
   type Category,
   SelectedLanguageStore,
@@ -30,6 +37,7 @@ import { EmptyStateComponent } from '@language-learning-platform/web-ui';
     MatInputModule,
     MatPaginatorModule,
     MatSelectModule,
+    MatTableModule,
     EmptyStateComponent,
   ],
   templateUrl: './vocabulary-list-page.component.html',
@@ -42,6 +50,7 @@ export class VocabularyListPageComponent implements OnInit {
 
   protected readonly statuses = LEARNING_STATUSES;
   protected readonly loading = signal(true);
+  protected readonly loadError = signal(false);
   protected readonly words = signal<WordSummary[]>([]);
   protected readonly total = signal(0);
   protected readonly categories = signal<Category[]>([]);
@@ -52,10 +61,21 @@ export class VocabularyListPageComponent implements OnInit {
   protected readonly dueOnly = signal(false);
   protected readonly page = signal(1);
   protected readonly pageSize = 20;
+  protected readonly displayedColumns = [
+    'word',
+    'translation',
+    'level',
+    'status',
+    'action',
+  ];
 
   async ngOnInit(): Promise<void> {
     await this.languageStore.ensureLoaded();
-    this.categories.set(await this.wordsApi.listCategories());
+    try {
+      this.categories.set(await this.wordsApi.listCategories());
+    } catch {
+      this.categories.set([]);
+    }
     await this.load();
   }
 
@@ -84,6 +104,27 @@ export class VocabularyListPageComponent implements OnInit {
     return word.progress.length > 0 ? word.progress[0].learningStatus : 'new';
   }
 
+  statusLabel(word: WordSummary): string {
+    return this.formatStatus(this.statusOf(word));
+  }
+
+  formatStatus(status: string): string {
+    return status.replace(/_/g, ' ');
+  }
+
+  async clearFilters(): Promise<void> {
+    this.search.set('');
+    this.statusFilter.set(null);
+    this.categoryFilter.set(null);
+    this.dueOnly.set(false);
+    this.page.set(1);
+    await this.load();
+  }
+
+  async retry(): Promise<void> {
+    await this.load();
+  }
+
   private async load(): Promise<void> {
     const languageId = this.languageStore.selectedLanguageId();
     if (!languageId) {
@@ -92,6 +133,7 @@ export class VocabularyListPageComponent implements OnInit {
     }
 
     this.loading.set(true);
+    this.loadError.set(false);
     try {
       const result = await this.wordsApi.findMany({
         languageId,
@@ -105,6 +147,7 @@ export class VocabularyListPageComponent implements OnInit {
       this.words.set(result.data);
       this.total.set(result.meta.total);
     } catch {
+      this.loadError.set(true);
       this.words.set([]);
       this.total.set(0);
     } finally {

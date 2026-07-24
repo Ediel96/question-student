@@ -6,17 +6,31 @@ export const appRoutes: Route[] = [
   {
     path: 'login',
     loadComponent: () =>
-      import('@language-learning-platform/web-feature-auth').then((m) => m.LoginPageComponent),
+      import('@language-learning-platform/web-feature-auth').then(
+        (m) => m.LoginPageComponent,
+      ),
   },
   {
     path: 'register',
     loadComponent: () =>
-      import('@language-learning-platform/web-feature-auth').then((m) => m.RegisterPageComponent),
+      import('@language-learning-platform/web-feature-auth').then(
+        (m) => m.RegisterPageComponent,
+      ),
   },
   {
     path: 'forgot-password',
     loadComponent: () =>
-      import('@language-learning-platform/web-feature-auth').then((m) => m.ForgotPasswordPageComponent),
+      import('@language-learning-platform/web-feature-auth').then(
+        (m) => m.ForgotPasswordPageComponent,
+      ),
+  },
+  {
+    path: 'study/exercise',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('@language-learning-platform/web-feature-study').then(
+        (m) => m.ExercisePlayerPageComponent,
+      ),
   },
   {
     path: '',
@@ -27,17 +41,16 @@ export const appRoutes: Route[] = [
       {
         path: 'dashboard',
         loadComponent: () =>
-          import('@language-learning-platform/web-feature-dashboard').then((m) => m.DashboardPageComponent),
+          import('@language-learning-platform/web-feature-dashboard').then(
+            (m) => m.DashboardPageComponent,
+          ),
       },
       {
         path: 'study',
         loadComponent: () =>
-          import('@language-learning-platform/web-feature-study').then((m) => m.StudyTodayPageComponent),
-      },
-      {
-        path: 'study/exercise',
-        loadComponent: () =>
-          import('@language-learning-platform/web-feature-study').then((m) => m.ExercisePlayerPageComponent),
+          import('@language-learning-platform/web-feature-study').then(
+            (m) => m.StudyTodayPageComponent,
+          ),
       },
       {
         path: 'vocabulary',
@@ -56,12 +69,16 @@ export const appRoutes: Route[] = [
       {
         path: 'progress',
         loadComponent: () =>
-          import('@language-learning-platform/web-feature-progress').then((m) => m.ProgressPageComponent),
+          import('@language-learning-platform/web-feature-progress').then(
+            (m) => m.ProgressPageComponent,
+          ),
       },
       {
         path: 'goals',
         loadComponent: () =>
-          import('@language-learning-platform/web-feature-goals').then((m) => m.GoalsPageComponent),
+          import('@language-learning-platform/web-feature-goals').then(
+            (m) => m.GoalsPageComponent,
+          ),
       },
       {
         path: 'languages',
@@ -73,7 +90,9 @@ export const appRoutes: Route[] = [
       {
         path: 'profile',
         loadComponent: () =>
-          import('@language-learning-platform/web-feature-profile').then((m) => m.ProfilePageComponent),
+          import('@language-learning-platform/web-feature-profile').then(
+            (m) => m.ProfilePageComponent,
+          ),
       },
     ],
   },

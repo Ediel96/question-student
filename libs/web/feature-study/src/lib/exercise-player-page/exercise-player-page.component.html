@@ -1,78 +1,192 @@
 <div class="exercise">
-  @switch (phase()) {
-    @case ('loading') {
-      <llp-empty-state icon="hourglass_top" title="Loading exercise&hellip;" />
-    }
-    @case ('done') {
-      <llp-empty-state
-        icon="celebration"
-        title="You're all caught up!"
-        message="No more words are due for review right now."
-      >
-        <a mat-flat-button color="primary" routerLink="/study">Back to Study Today</a>
-      </llp-empty-state>
-    }
-    @case ('answering') {
-      @if (question(); as q) {
-        <div class="exercise__card">
-          <p class="exercise__prompt">{{ q.questionText }}</p>
+  <header class="exercise__header">
+    <a
+      class="exercise__brand"
+      routerLink="/study"
+      aria-label="Return to study overview"
+    >
+      <span aria-hidden="true"><mat-icon>auto_stories</mat-icon></span>
+      <strong>LingoPath</strong>
+    </a>
+    <a mat-icon-button routerLink="/study" aria-label="Exit exercise">
+      <mat-icon>close</mat-icon>
+    </a>
+  </header>
 
-          @if (q.options.length > 0) {
-            <div class="exercise__options">
-              @for (option of q.options; track option.id) {
-                <button mat-stroked-button type="button" (click)="selectOption(option.text)">
-                  {{ option.text }}
+  <mat-progress-bar
+    class="exercise__progress"
+    mode="determinate"
+    [value]="phase() === 'result' ? 100 : phase() === 'rating' ? 66 : 33"
+    aria-label="Question progress"
+  ></mat-progress-bar>
+
+  <main class="exercise__main" aria-live="polite">
+    @switch (phase()) {
+      @case ('loading') {
+        <div
+          class="exercise__skeleton"
+          role="status"
+          aria-label="Loading exercise"
+        >
+          <span class="llp-skeleton exercise__skeleton-label"></span>
+          <span class="llp-skeleton exercise__skeleton-question"></span>
+          <span class="llp-skeleton"></span>
+          <span class="llp-skeleton"></span>
+        </div>
+      }
+      @case ('error') {
+        <llp-empty-state
+          icon="cloud_off"
+          title="We couldn't continue the exercise"
+          message="Your progress is safe. Check your connection and try again."
+        >
+          <button mat-flat-button type="button" (click)="nextWord()">
+            <mat-icon>refresh</mat-icon>
+            Try again
+          </button>
+        </llp-empty-state>
+      }
+      @case ('done') {
+        <llp-empty-state
+          icon="celebration"
+          title="You're all caught up!"
+          message="No more words are due for review right now."
+        >
+          <a mat-flat-button routerLink="/study">Back to study overview</a>
+        </llp-empty-state>
+      }
+      @case ('answering') {
+        @if (question(); as q) {
+          <section class="exercise__card" aria-labelledby="question-title">
+            <p class="exercise__eyebrow">Choose the best answer</p>
+            <h1 id="question-title">{{ q.questionText }}</h1>
+
+            @if (q.options.length > 0) {
+              <div
+                class="exercise__options"
+                role="group"
+                aria-label="Answer choices"
+              >
+                @for (
+                  option of q.options;
+                  track option.id;
+                  let index = $index
+                ) {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    (click)="selectOption(option.text)"
+                  >
+                    <span class="exercise__shortcut" aria-hidden="true">{{
+                      index + 1
+                    }}</span>
+                    {{ option.text }}
+                  </button>
+                }
+              </div>
+              <p class="exercise__keyboard-hint">
+                <mat-icon aria-hidden="true">keyboard</mat-icon>
+                Use keys 1–{{ q.options.length }} to answer
+              </p>
+            } @else {
+              <form class="exercise__typed" (ngSubmit)="submitTypedAnswer()">
+                <mat-form-field appearance="outline">
+                  <mat-label>Your answer</mat-label>
+                  <input
+                    matInput
+                    [(ngModel)]="typedAnswer"
+                    name="answer"
+                    autocomplete="off"
+                  />
+                </mat-form-field>
+                <button
+                  mat-flat-button
+                  type="submit"
+                  [disabled]="!typedAnswer().trim()"
+                >
+                  Check answer
                 </button>
-              }
-            </div>
-          } @else {
-            <div class="exercise__typed">
-              <mat-form-field appearance="outline">
-                <mat-label>Your answer</mat-label>
-                <input matInput [(ngModel)]="typedAnswer" (keyup.enter)="submitTypedAnswer()" />
-              </mat-form-field>
-              <button mat-flat-button color="primary" (click)="submitTypedAnswer()">Submit</button>
-            </div>
-          }
-        </div>
+              </form>
+            }
+          </section>
+        }
       }
-    }
-    @case ('rating') {
-      <div class="exercise__card">
-        <p class="exercise__your-answer">Your answer: <strong>{{ submittedAnswer() }}</strong></p>
-        <p class="exercise__rating-prompt">How well did you remember it?</p>
-        <div class="exercise__recall-scale">
-          @for (level of recallLevels; track level) {
-            <button
-              mat-stroked-button
-              type="button"
-              [attr.aria-label]="recallLevelLabels[level]"
-              [title]="recallLevelLabels[level]"
-              (click)="rate(level)"
-            >
-              {{ level }}
-            </button>
-          }
-        </div>
-      </div>
-    }
-    @case ('result') {
-      @if (result(); as r) {
-        <div class="exercise__card" [class.exercise__card--correct]="r.result === 'correct'" [class.exercise__card--incorrect]="r.result === 'incorrect'">
-          <h2>{{ r.result === 'correct' ? 'Correct' : r.result === 'partial' ? 'Partially correct' : 'Incorrect' }}</h2>
-          @if (question()?.explanation) {
-            <p class="exercise__explanation">{{ question()!.explanation }}</p>
-          }
-          @if (r.correctAnswer && r.result !== 'correct') {
-            <p class="exercise__correct-answer">Correct answer: <strong>{{ r.correctAnswer }}</strong></p>
-          }
-          <p class="exercise__next-review">Next review: {{ r.nextReviewAt | date: 'mediumDate' }}</p>
-          <div class="exercise__actions">
-            <button mat-flat-button color="primary" (click)="nextWord()">Next word</button>
-            <button mat-stroked-button (click)="finish()">Finish session</button>
+      @case ('rating') {
+        <section class="exercise__card" aria-labelledby="rating-title">
+          <p class="exercise__eyebrow">Quick reflection</p>
+          <h1 id="rating-title">How well did you remember it?</h1>
+          <p class="exercise__your-answer">
+            Your answer: <strong>{{ submittedAnswer() }}</strong>
+          </p>
+          <div
+            class="exercise__recall-scale"
+            role="group"
+            aria-label="Recall rating"
+          >
+            @for (level of recallLevels; track level) {
+              <button
+                mat-stroked-button
+                type="button"
+                [attr.aria-label]="level + ': ' + recallLevelLabels[level]"
+                (click)="rate(level)"
+              >
+                <strong>{{ level }}</strong>
+                <span>{{ recallLevelLabels[level] }}</span>
+              </button>
+            }
           </div>
-        </div>
+        </section>
+      }
+      @case ('result') {
+        @if (result(); as r) {
+          <section
+            class="exercise__card exercise__card--result"
+            [attr.data-result]="r.result"
+            aria-labelledby="result-title"
+          >
+            <div class="exercise__feedback-icon" aria-hidden="true">
+              <mat-icon>{{
+                r.result === 'correct'
+                  ? 'check'
+                  : r.result === 'partial'
+                    ? 'remove'
+                    : 'close'
+              }}</mat-icon>
+            </div>
+            <p class="exercise__eyebrow">Answer feedback</p>
+            <h1 id="result-title">
+              {{
+                r.result === 'correct'
+                  ? 'Correct'
+                  : r.result === 'partial'
+                    ? 'Partially correct'
+                    : 'Not quite'
+              }}
+            </h1>
+            @if (question()?.explanation) {
+              <p class="exercise__explanation">{{ question()!.explanation }}</p>
+            }
+            @if (r.correctAnswer && r.result !== 'correct') {
+              <p class="exercise__correct-answer">
+                Correct answer: <strong>{{ r.correctAnswer }}</strong>
+              </p>
+            }
+            <p class="exercise__next-review">
+              <mat-icon aria-hidden="true">event</mat-icon>
+              Next review {{ r.nextReviewAt | date: 'mediumDate' }}
+            </p>
+            <div class="exercise__actions">
+              <button mat-flat-button type="button" (click)="nextWord()">
+                Next word
+                <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+              </button>
+              <button mat-button type="button" (click)="finish()">
+                Finish session
+              </button>
+            </div>
+          </section>
+        }
       }
     }
-  }
+  </main>
 </div>
