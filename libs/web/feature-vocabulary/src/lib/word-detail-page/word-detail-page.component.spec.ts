@@ -72,6 +72,8 @@ describe('WordDetailPageComponent', () => {
     expect(text).toContain('cross');
     expect(text).toContain('cruzar; atravesar');
     expect(text).toContain('mastered');
+    expect(text).toContain('Practice');
+    expect(text).not.toMatch(/Add word|Edit word|Delete word/);
   });
 
   it('shows an empty state instead of crashing when the word fails to load', async () => {

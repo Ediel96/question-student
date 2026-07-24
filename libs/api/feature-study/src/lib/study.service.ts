@@ -1,18 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@language-learning-platform/api-database';
+import { accessibleTargetCefrLevels } from '@language-learning-platform/shared-constants';
 
 function startOfUtcDay(date: Date): Date {
   return new Date(
     Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
   );
-}
-
-function availableCefrLevels(currentLevel: string) {
-  const orderedLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
-  const index = orderedLevels.indexOf(
-    currentLevel as (typeof orderedLevels)[number],
-  );
-  return index < 0 ? [] : orderedLevels.slice(0, index + 1);
 }
 
 @Injectable()
@@ -68,7 +61,9 @@ export class StudyService {
         userId,
         word: {
           languageId,
-          cefrLevel: { in: availableCefrLevels(profile.currentCefrLevel) },
+          cefrLevel: {
+            in: accessibleTargetCefrLevels(profile.currentCefrLevel),
+          },
         },
         OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: new Date() } }],
       },
@@ -132,7 +127,7 @@ export class StudyService {
           id: wordId,
           languageId,
           cefrLevel: {
-            in: availableCefrLevels(profile.currentCefrLevel),
+            in: accessibleTargetCefrLevels(profile.currentCefrLevel),
           },
         },
         select: { id: true },
@@ -151,7 +146,9 @@ export class StudyService {
         userId,
         word: {
           languageId,
-          cefrLevel: { in: availableCefrLevels(profile.currentCefrLevel) },
+          cefrLevel: {
+            in: accessibleTargetCefrLevels(profile.currentCefrLevel),
+          },
         },
         OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: new Date() } }],
       },
@@ -180,7 +177,9 @@ export class StudyService {
       const freshWords = await this.prisma.word.findMany({
         where: {
           languageId,
-          cefrLevel: { in: availableCefrLevels(profile.currentCefrLevel) },
+          cefrLevel: {
+            in: accessibleTargetCefrLevels(profile.currentCefrLevel),
+          },
           progress: { none: { userId } },
         },
         orderBy: [{ frequencyRank: 'asc' }, { id: 'asc' }],

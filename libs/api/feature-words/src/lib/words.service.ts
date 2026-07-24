@@ -9,6 +9,7 @@ import {
   type PaginatedResult,
 } from '@language-learning-platform/api-common';
 import type { AuthenticatedUser } from '@language-learning-platform/api-auth';
+import { accessibleTargetCefrLevels } from '@language-learning-platform/shared-constants';
 import { CreateWordDto } from './dto/create-word.dto';
 import { QueryWordsDto } from './dto/query-words.dto';
 import { UpdateWordDto } from './dto/update-word.dto';
@@ -100,6 +101,33 @@ export class WordsService {
       where: { userId: user.id, wordId },
       orderBy: { changedAt: 'asc' },
     });
+  }
+
+  async progress(user: AuthenticatedUser, wordId: number) {
+    await this.findOne(user, wordId);
+    const progress = await this.prisma.userWordProgress.findUnique({
+      where: { userId_wordId: { userId: user.id, wordId } },
+      select: {
+        learningStatus: true,
+        totalReviews: true,
+        correctReviews: true,
+        incorrectReviews: true,
+        nextReviewAt: true,
+        lastReviewAt: true,
+      },
+    });
+    return {
+      wordId,
+      progress: progress
+        ? {
+            ...progress,
+            accuracy:
+              progress.totalReviews === 0
+                ? 0
+                : (progress.correctReviews / progress.totalReviews) * 100,
+          }
+        : null,
+    };
   }
 
   async create(actorId: number, dto: CreateWordDto) {
@@ -201,18 +229,15 @@ export class WordsService {
       where: { userId, isActive: true },
       select: { languageId: true, currentCefrLevel: true },
     });
-    const orderedLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
     return {
       OR: profiles.flatMap((profile) => {
-        const index = orderedLevels.indexOf(
-          profile.currentCefrLevel as (typeof orderedLevels)[number],
-        );
-        return index < 0
+        const levels = accessibleTargetCefrLevels(profile.currentCefrLevel);
+        return levels.length === 0
           ? []
           : [
               {
                 languageId: profile.languageId,
-                cefrLevel: { in: orderedLevels.slice(0, index + 1) },
+                cefrLevel: { in: levels },
               },
             ];
       }),

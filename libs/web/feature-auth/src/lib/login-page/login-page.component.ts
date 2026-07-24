@@ -1,4 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  signal,
+} from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -8,7 +13,10 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { AuthApiService } from '@language-learning-platform/web-data-access';
+import {
+  AuthApiService,
+  homeRouteForRole,
+} from '@language-learning-platform/web-data-access';
 
 @Component({
   selector: 'llp-login-page',
@@ -52,8 +60,8 @@ export class LoginPageComponent {
     this.errorMessage.set(null);
 
     try {
-      await this.authApi.login(this.form.getRawValue());
-      await this.router.navigate(['/dashboard']);
+      const response = await this.authApi.login(this.form.getRawValue());
+      await this.router.navigate([homeRouteForRole(response.user.role)]);
     } catch (error) {
       this.errorMessage.set(this.resolveErrorMessage(error));
     } finally {

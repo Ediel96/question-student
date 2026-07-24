@@ -5,7 +5,9 @@ describe('ReviewService feedback', () => {
   it('returns the explanation only with the evaluated review result', async () => {
     const transactionClient = {
       word: {
-        findUnique: jest.fn().mockResolvedValue({ id: 1, languageId: 2 }),
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 1, languageId: 2, cefrLevel: 'A1' }),
       },
       userLanguageProfile: {
         findUnique: jest.fn().mockResolvedValue({
@@ -13,11 +15,12 @@ describe('ReviewService feedback', () => {
           lastActivityAt: null,
           currentStudyStreak: 0,
           longestStudyStreak: 0,
+          currentCefrLevel: 'A1',
         }),
         update: jest.fn().mockResolvedValue({}),
       },
       question: {
-        findUnique: jest.fn().mockResolvedValue({
+        findFirst: jest.fn().mockResolvedValue({
           correctAnswer: 'hello',
           acceptedAnswers: ['hello'],
           answerEvaluationStrategy: 'case_insensitive',
@@ -66,5 +69,45 @@ describe('ReviewService feedback', () => {
     expect(result.result).toBe('correct');
     expect(result.correctAnswer).toBe('hello');
     expect(result.explanation).toBe('“Hello” is a common greeting.');
+    expect(transactionClient.question.findFirst).toHaveBeenCalledWith({
+      where: { id: 10, wordId: 1, isActive: true },
+    });
+  });
+
+  it('rejects reviews for words above the student current CEFR level', async () => {
+    const transactionClient = {
+      word: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 9, languageId: 2, cefrLevel: 'B2' }),
+      },
+      userLanguageProfile: {
+        findUnique: jest.fn().mockResolvedValue({
+          isActive: true,
+          currentCefrLevel: 'A2',
+        }),
+      },
+    };
+    const prisma = {
+      $transaction: jest
+        .fn()
+        .mockImplementation(
+          async (
+            operation: (tx: typeof transactionClient) => Promise<unknown>,
+          ) => operation(transactionClient),
+        ),
+    } as unknown as PrismaService;
+    const service = new ReviewService(prisma);
+
+    await expect(
+      service.recordAttempt(7, {
+        wordId: 9,
+        userAnswer: 'answer',
+        recallLevel: 4,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'WORD_NOT_AVAILABLE_AT_LEVEL' },
+      status: 403,
+    });
   });
 });

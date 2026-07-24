@@ -1,7 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { AppShellComponent } from '@language-learning-platform/web-ui';
-import { AuthApiService, AuthStore } from '@language-learning-platform/web-data-access';
+import {
+  AuthApiService,
+  AuthStore,
+} from '@language-learning-platform/web-data-access';
 import { ThemeService } from '../core/theme.service';
 
 @Component({
@@ -11,6 +19,7 @@ import { ThemeService } from '../core/theme.service';
   template: `
     <llp-app-shell
       [displayName]="displayName()"
+      [role]="role()"
       [theme]="themeService.theme()"
       (logout)="onLogout()"
       (themeToggle)="themeService.toggle()"
@@ -25,7 +34,13 @@ export class ShellContainer {
   protected readonly themeService = inject(ThemeService);
 
   protected readonly displayName = computed(
-    () => this.authStore.currentUser()?.displayName ?? this.authStore.currentUser()?.username ?? null,
+    () =>
+      this.authStore.currentUser()?.displayName ??
+      this.authStore.currentUser()?.username ??
+      null,
+  );
+  protected readonly role = computed(
+    () => this.authStore.currentUser()?.role ?? 'STUDENT',
   );
 
   async onLogout(): Promise<void> {

@@ -35,9 +35,17 @@ describe('LoginPageComponent', () => {
     expect(component['form'].touched).toBe(true);
   });
 
-  it('calls AuthApiService.login and navigates to /dashboard on success', async () => {
-    authApi.login.mockResolvedValue({ accessToken: 'x', user: {} });
-    component['form'].setValue({ email: 'student01@example.com', password: 'Sm0keTest!', rememberMe: false });
+  it.each([
+    ['STUDENT', '/dashboard'],
+    ['TEACHER', '/workspace'],
+    ['ADMIN', '/workspace'],
+  ] as const)('navigates %s to %s after login', async (role, destination) => {
+    authApi.login.mockResolvedValue({ accessToken: 'x', user: { role } });
+    component['form'].setValue({
+      email: 'student01@example.com',
+      password: 'Sm0keTest!',
+      rememberMe: false,
+    });
 
     await component.submit();
 
@@ -46,16 +54,23 @@ describe('LoginPageComponent', () => {
       password: 'Sm0keTest!',
       rememberMe: false,
     });
-    expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
+    expect(router.navigate).toHaveBeenCalledWith([destination]);
   });
 
   it('shows a friendly message when login fails', async () => {
     const { HttpErrorResponse } = await import('@angular/common/http');
     authApi.login.mockRejectedValue(
-      new HttpErrorResponse({ error: { message: 'Invalid email or password.' }, status: 401 }),
+      new HttpErrorResponse({
+        error: { message: 'Invalid email or password.' },
+        status: 401,
+      }),
     );
 
-    component['form'].setValue({ email: 'student01@example.com', password: 'wrong', rememberMe: false });
+    component['form'].setValue({
+      email: 'student01@example.com',
+      password: 'wrong',
+      rememberMe: false,
+    });
     await component.submit();
 
     expect(component['errorMessage']()).toBe('Invalid email or password.');

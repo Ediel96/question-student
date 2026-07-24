@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '@language-learning-platform/api-database';
+import { isTargetCefrLevelAccessible } from '@language-learning-platform/shared-constants';
 import { evaluateAnswer } from './answer-evaluator';
 import { nextLearningStatus, reviewIntervalDays } from './review-rules';
 import { RecordReviewDto } from './dto/record-review.dto';
@@ -109,6 +110,14 @@ export class ReviewService {
           message: 'You are not currently studying this word’s language.',
         });
       }
+      if (
+        !isTargetCefrLevelAccessible(word.cefrLevel, profile.currentCefrLevel)
+      ) {
+        throw new ForbiddenException({
+          code: 'WORD_NOT_AVAILABLE_AT_LEVEL',
+          message: 'This word is not available at the current CEFR level.',
+        });
+      }
 
       let question: {
         correctAnswer: string | null;
@@ -117,8 +126,12 @@ export class ReviewService {
         explanation: string | null;
       } | null = null;
       if (dto.questionId) {
-        question = await tx.question.findUnique({
-          where: { id: dto.questionId },
+        question = await tx.question.findFirst({
+          where: {
+            id: dto.questionId,
+            wordId: dto.wordId,
+            isActive: true,
+          },
         });
         if (!question) {
           throw new NotFoundException({

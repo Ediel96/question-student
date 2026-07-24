@@ -53,4 +53,50 @@ describe('AuthService', () => {
     });
     expect(result.role).toBe('STUDENT');
   });
+
+  it.each(['STUDENT', 'TEACHER', 'ADMIN'] as const)(
+    'logs in an active %s account and preserves its database role',
+    async (role) => {
+      const createdAt = new Date('2026-07-24T00:00:00.000Z');
+      const user = {
+        id: 12,
+        username: role.toLowerCase(),
+        email: `${role.toLowerCase()}@example.com`,
+        passwordHash: 'hash',
+        displayName: role,
+        nativeLanguageId: null,
+        role,
+        emailVerifiedAt: null,
+        passwordChangedAt: null,
+        lastLoginAt: null,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        isActive: true,
+        createdAt,
+        updatedAt: createdAt,
+      };
+      const prisma = {
+        user: {
+          findUnique: jest.fn().mockResolvedValue(user),
+          update: jest.fn().mockResolvedValue(user),
+        },
+      } as unknown as PrismaService;
+      const passwordService = {
+        verify: jest.fn().mockResolvedValue(true),
+      } as unknown as PasswordService;
+      const tokenService = {
+        signAccessToken: jest.fn().mockReturnValue('access-token'),
+        issueRefreshToken: jest.fn().mockResolvedValue({
+          rawToken: 'refresh-token',
+          expiresAt: new Date('2026-08-24T00:00:00.000Z'),
+        }),
+      } as unknown as TokenService;
+      const service = new AuthService(prisma, passwordService, tokenService);
+
+      const result = await service.login(user.email, 'password', {});
+
+      expect(result.user.role).toBe(role);
+      expect(tokenService.signAccessToken).toHaveBeenCalledWith(user);
+    },
+  );
 });

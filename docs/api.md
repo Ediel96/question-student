@@ -69,15 +69,16 @@ up to date, generated from the same decorators as this file summarizes):
 
 ## Words (`/words`) and categories (`/categories`)
 
-| Method | Path                 | Role   | Notes                                                                                                                                         |
-| ------ | -------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/words`             | user   | Filters: `languageId, cefrLevel, categoryId, status, search, dueForReview`, paginated                                                         |
-| GET    | `/words/:id`         | user   | Full detail incl. translations, examples, categories, current user's progress                                                                 |
-| GET    | `/words/:id/history` | user   | `WordStatusHistory` transitions (status changes only)                                                                                         |
-| POST   | `/words`             | ADMIN  | `{ languageId, word, partOfSpeech, senseLabel?, ..., categoryIds? }`; `senseLabel` distinguishes meanings sharing spelling and part of speech |
-| PATCH  | `/words/:id`         | ADMIN  | Partial update                                                                                                                                |
-| DELETE | `/words/:id`         | ADMIN  |                                                                                                                                               |
-| GET    | `/categories`        | public |                                                                                                                                               |
+| Method | Path                  | Role   | Notes                                                                                                                                         |
+| ------ | --------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/words`              | user   | Filters: `languageId, cefrLevel, categoryId, status, search, dueForReview`, paginated                                                         |
+| GET    | `/words/:id`          | user   | Full detail incl. translations, examples, categories, current user's progress                                                                 |
+| GET    | `/words/:id/history`  | user   | `WordStatusHistory` transitions (status changes only)                                                                                         |
+| GET    | `/words/:id/progress` | user   | Current user's learning status, accuracy, review totals, and next review date; student CEFR access is enforced                                |
+| POST   | `/words`              | ADMIN  | `{ languageId, word, partOfSpeech, senseLabel?, ..., categoryIds? }`; `senseLabel` distinguishes meanings sharing spelling and part of speech |
+| PATCH  | `/words/:id`          | ADMIN  | Partial update                                                                                                                                |
+| DELETE | `/words/:id`          | ADMIN  |                                                                                                                                               |
+| GET    | `/categories`         | public |                                                                                                                                               |
 
 `/words/:id/history` (status transitions) is intentionally distinct from
 `/progress/words/:wordId/history` (full per-attempt exercise history) —
@@ -86,6 +87,12 @@ see architecture doc for the rationale.
 Students only receive words from active language profiles at or below their
 current CEFR level. Teachers and administrators can query the complete
 catalog.
+
+Word creation, update, and deletion are enforced server-side as `ADMIN`-only.
+`STUDENT` and `TEACHER` requests receive `403 Forbidden`, independently of
+which controls are visible in the Angular application. Review submissions also
+verify that the word is available at the student's current CEFR level and that
+the active question belongs to that word.
 
 ## Classrooms and teacher assignments (`/classrooms`)
 

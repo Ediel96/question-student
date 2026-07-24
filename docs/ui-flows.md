@@ -4,10 +4,24 @@ Screen-by-screen reference for the Angular app. Routes are lazy-loaded
 (`apps/web/src/app/app.routes.ts`); private routes are wrapped in
 `ShellContainer` (sidebar + header) and guarded by `authGuard`.
 
+## Role-aware authentication
+
+The login form never asks the user to choose a role. NestJS reads the primary
+role from `users.role`, includes it in the authenticated user response, and
+Angular routes the session accordingly:
+
+- `STUDENT` → `/dashboard`, with study, vocabulary, progress, goals, and
+  language navigation.
+- `TEACHER` → `/workspace`.
+- `ADMIN` → `/workspace`.
+
+Angular route guards prevent `TEACHER` and `ADMIN` accounts from opening
+student-only learning routes. These client-side checks complement, but do not
+replace, the NestJS role guards.
+
 ## Layout
 
-Desktop: permanent left sidebar (logo, nav: Dashboard / Study today /
-Vocabulary / Progress / Goals / Languages / Profile) + a sticky top header
+Desktop: permanent role-filtered left sidebar plus a sticky top header
 (theme toggle, user menu). Mobile (`Breakpoints.Handset`, via CDK
 `BreakpointObserver`): the sidebar becomes an overlay drawer opened by a
 hamburger button. Implemented in `libs/web/ui`'s `AppShellComponent`
@@ -21,8 +35,8 @@ wires the real auth/theme state into it).
 
 Email, password (show/hide toggle), "remember session" checkbox,
 "Forgot password?" link, inline error banner on failure, link to register.
-On success: stores the access token in `AuthStore`, navigates to
-`/dashboard`.
+On success: stores the access token and role in `AuthStore`, then navigates
+students to `/dashboard` and teachers or administrators to `/workspace`.
 
 ### `/register`
 

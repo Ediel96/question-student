@@ -114,7 +114,34 @@ describe('auth + study end-to-end flow', () => {
     expect(reviewRes.data.statusAfter).not.toBe('new');
   });
 
+  it('rejects every STUDENT vocabulary mutation with 403', async () => {
+    const config = {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    };
+    const attempts = [
+      axios.post('/api/v1/words', {}, config),
+      axios.patch(`/api/v1/words/${practicedWordId}`, {}, config),
+      axios.delete(`/api/v1/words/${practicedWordId}`, config),
+    ];
+
+    for (const attempt of attempts) {
+      await expect(attempt).rejects.toMatchObject({
+        response: { status: 403 },
+      });
+    }
+  });
+
   it('6. shows the answered attempt in the word history', async () => {
+    const progress = await axios.get(
+      `/api/v1/words/${practicedWordId}/progress`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+    );
+    expect(progress.status).toBe(200);
+    expect(progress.data.wordId).toBe(practicedWordId);
+    expect(progress.data.progress.totalReviews).toBeGreaterThanOrEqual(1);
+
     const res = await axios.get(
       `/api/v1/progress/words/${practicedWordId}/history`,
       {

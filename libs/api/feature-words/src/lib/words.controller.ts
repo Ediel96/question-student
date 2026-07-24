@@ -48,6 +48,14 @@ export class WordsController {
     return this.wordsService.history(user, id);
   }
 
+  @Get(':id/progress')
+  async progress(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.wordsService.progress(user, id);
+  }
+
   @Roles('ADMIN')
   @Post()
   @HttpCode(HttpStatus.CREATED)
