@@ -1,0 +1,88 @@
+<div class="vocabulary">
+  <header class="vocabulary__header">
+    <h1>Vocabulary</h1>
+    @if (languageStore.profiles().length > 0) {
+      <mat-form-field appearance="outline" class="vocabulary__field">
+        <mat-label>Language</mat-label>
+        <mat-select
+          [value]="languageStore.selectedLanguageId()"
+          (selectionChange)="onLanguageChange($event.value)"
+        >
+          @for (profile of languageStore.profiles(); track profile.languageId) {
+            <mat-option [value]="profile.languageId">{{ profile.language.languageName }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+  </header>
+
+  <section class="vocabulary__filters">
+    <mat-form-field appearance="outline" class="vocabulary__field">
+      <mat-label>Search</mat-label>
+      <input matInput [ngModel]="search()" (ngModelChange)="onSearchChange($event)" placeholder="e.g. cross" />
+      <mat-icon matSuffix>search</mat-icon>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="vocabulary__field">
+      <mat-label>Status</mat-label>
+      <mat-select [(ngModel)]="statusFilter" (selectionChange)="onFilterChange()">
+        <mat-option [value]="null">Any</mat-option>
+        @for (status of statuses; track status) {
+          <mat-option [value]="status">{{ status }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="vocabulary__field">
+      <mat-label>Category</mat-label>
+      <mat-select [(ngModel)]="categoryFilter" (selectionChange)="onFilterChange()">
+        <mat-option [value]="null">Any</mat-option>
+        @for (category of categories(); track category.id) {
+          <mat-option [value]="category.id">{{ category.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-chip-listbox aria-label="Due filter">
+      <mat-chip-option [selected]="dueOnly()" (click)="dueOnly.set(!dueOnly()); onFilterChange()">
+        Due for review
+      </mat-chip-option>
+    </mat-chip-listbox>
+  </section>
+
+  @if (loading()) {
+    <llp-empty-state icon="hourglass_top" title="Loading vocabulary&hellip;" />
+  } @else if (words().length === 0) {
+    <llp-empty-state icon="menu_book" title="No words found" message="Try adjusting your filters." />
+  } @else {
+    <ul class="vocabulary__list">
+      @for (word of words(); track word.id) {
+        <li>
+          <a class="vocabulary__card" [routerLink]="['/vocabulary', word.id]">
+            <div class="vocabulary__card-main">
+              <span class="vocabulary__word">{{ word.word }}</span>
+              <span class="vocabulary__pos">{{ word.partOfSpeech }}</span>
+              @if (word.pronunciation) {
+                <span class="vocabulary__pronunciation">{{ word.pronunciation }}</span>
+              }
+            </div>
+            @if (word.translations[0]) {
+              <span class="vocabulary__translation">{{ word.translations[0].meaning }}</span>
+            }
+            <span class="vocabulary__status" [attr.data-status]="statusOf(word)">
+              {{ statusOf(word) }}
+            </span>
+          </a>
+        </li>
+      }
+    </ul>
+
+    <mat-paginator
+      [length]="total()"
+      [pageSize]="pageSize"
+      [pageIndex]="page() - 1"
+      [pageSizeOptions]="[20]"
+      (page)="onPage($event)"
+    ></mat-paginator>
+  }
+</div>

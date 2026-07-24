@@ -1,0 +1,106 @@
+<div class="goals-page">
+  <header class="goals-page__header">
+    <h1>Goals</h1>
+    <button mat-flat-button color="primary" (click)="showForm.set(!showForm())">
+      <mat-icon>add</mat-icon>
+      New goal
+    </button>
+  </header>
+
+  @if (showForm()) {
+    <form class="goals-page__form" [formGroup]="form" (ngSubmit)="createGoal()">
+      @if (formError()) {
+        <div class="goals-page__error" role="alert">{{ formError() }}</div>
+      }
+      <mat-form-field appearance="outline">
+        <mat-label>Language</mat-label>
+        <mat-select formControlName="languageId">
+          @for (profile of languageStore.profiles(); track profile.languageId) {
+            <mat-option [value]="profile.languageId">{{ profile.language.languageName }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Goal name</mat-label>
+        <input matInput formControlName="goalName" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Target word count</mat-label>
+        <input matInput type="number" formControlName="targetWordCount" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Start date</mat-label>
+        <input matInput [matDatepicker]="startPicker" formControlName="startDate" />
+        <mat-datepicker-toggle matSuffix [for]="startPicker"></mat-datepicker-toggle>
+        <mat-datepicker #startPicker></mat-datepicker>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Target date</mat-label>
+        <input matInput [matDatepicker]="targetPicker" formControlName="targetDate" />
+        <mat-datepicker-toggle matSuffix [for]="targetPicker"></mat-datepicker-toggle>
+        <mat-datepicker #targetPicker></mat-datepicker>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>New words per day</mat-label>
+        <input matInput type="number" formControlName="dailyNewWordTarget" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Reviews per day</mat-label>
+        <input matInput type="number" formControlName="dailyReviewTarget" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="goals-page__notes">
+        <mat-label>Notes</mat-label>
+        <textarea matInput formControlName="notes" rows="2"></textarea>
+      </mat-form-field>
+
+      <button mat-flat-button color="primary" type="submit">Create goal</button>
+    </form>
+  }
+
+  @if (loading()) {
+    <llp-empty-state icon="hourglass_top" title="Loading goals&hellip;" />
+  } @else if (goals().length === 0) {
+    <llp-empty-state icon="flag" title="No goals yet" message="Create a goal to track your vocabulary target." />
+  } @else {
+    <ul class="goals-page__list">
+      @for (goal of goals(); track goal.id) {
+        <li>
+          <mat-card>
+            <mat-card-content>
+              <div class="goals-page__card-header">
+                <h2>{{ goal.goalName }}</h2>
+                <span class="goals-page__status" [attr.data-status]="goal.status">{{ goal.status }}</span>
+              </div>
+              <p class="goals-page__meta">
+                {{ goal.language.languageName }} &middot; {{ goal.targetWordCount }} words &middot;
+                {{ goal.dailyNewWordTarget }} new/day &middot; {{ goal.dailyReviewTarget }} reviews/day
+              </p>
+              <p class="goals-page__meta">{{ daysRemaining(goal) }} days remaining</p>
+              @if (goal.notes) {
+                <p class="goals-page__notes-text">{{ goal.notes }}</p>
+              }
+              <div class="goals-page__actions">
+                @if (goal.status === 'active') {
+                  <button mat-button (click)="setStatus(goal, 'paused')">Pause</button>
+                  <button mat-button (click)="setStatus(goal, 'completed')">Mark complete</button>
+                } @else if (goal.status === 'paused') {
+                  <button mat-button (click)="setStatus(goal, 'active')">Reactivate</button>
+                } @else if (goal.status === 'planned') {
+                  <button mat-button (click)="setStatus(goal, 'active')">Activate</button>
+                }
+                <button mat-button color="warn" (click)="remove(goal)">Delete</button>
+              </div>
+            </mat-card-content>
+          </mat-card>
+        </li>
+      }
+    </ul>
+  }
+</div>

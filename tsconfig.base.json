@@ -1,0 +1,93 @@
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "rootDir": ".",
+    "sourceMap": true,
+    "declaration": false,
+    "moduleResolution": "node10",
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "es2015",
+    "module": "esnext",
+    "lib": ["es2020", "dom"],
+    "skipLibCheck": true,
+    "skipDefaultLibCheck": true,
+    "strict": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "@language-learning-platform/prisma-client": [
+        "./database/generated/client/client.ts"
+      ],
+      "@language-learning-platform/shared-models": [
+        "./libs/shared/models/src/index.ts"
+      ],
+      "@language-learning-platform/shared-api-contracts": [
+        "./libs/shared/api-contracts/src/index.ts"
+      ],
+      "@language-learning-platform/shared-validation": [
+        "./libs/shared/validation/src/index.ts"
+      ],
+      "@language-learning-platform/shared-constants": [
+        "./libs/shared/constants/src/index.ts"
+      ],
+      "@language-learning-platform/api-common": [
+        "./libs/api/common/src/index.ts"
+      ],
+      "@language-learning-platform/api-database": [
+        "./libs/api/database/src/index.ts"
+      ],
+      "@language-learning-platform/api-auth": ["./libs/api/auth/src/index.ts"],
+      "@language-learning-platform/api-feature-languages": [
+        "./libs/api/feature-languages/src/index.ts"
+      ],
+      "@language-learning-platform/api-feature-words": [
+        "./libs/api/feature-words/src/index.ts"
+      ],
+      "@language-learning-platform/api-feature-study": [
+        "./libs/api/feature-study/src/index.ts"
+      ],
+      "@language-learning-platform/api-feature-progress": [
+        "./libs/api/feature-progress/src/index.ts"
+      ],
+      "@language-learning-platform/api-feature-goals": [
+        "./libs/api/feature-goals/src/index.ts"
+      ],
+      "@language-learning-platform/api-feature-users": [
+        "./libs/api/feature-users/src/index.ts"
+      ],
+      "@language-learning-platform/web-ui": ["./libs/web/ui/src/index.ts"],
+      "@language-learning-platform/web-data-access": [
+        "./libs/web/data-access/src/index.ts"
+      ],
+      "@language-learning-platform/web-feature-auth": [
+        "./libs/web/feature-auth/src/index.ts"
+      ],
+      "@language-learning-platform/web-feature-dashboard": [
+        "./libs/web/feature-dashboard/src/index.ts"
+      ],
+      "@language-learning-platform/web-feature-study": [
+        "./libs/web/feature-study/src/index.ts"
+      ],
+      "@language-learning-platform/web-feature-vocabulary": [
+        "./libs/web/feature-vocabulary/src/index.ts"
+      ],
+      "@language-learning-platform/web-feature-progress": [
+        "./libs/web/feature-progress/src/index.ts"
+      ],
+      "@language-learning-platform/web-feature-goals": [
+        "./libs/web/feature-goals/src/index.ts"
+      ],
+      "@language-learning-platform/web-feature-languages": [
+        "./libs/web/feature-languages/src/index.ts"
+      ],
+      "@language-learning-platform/web-feature-profile": [
+        "./libs/web/feature-profile/src/index.ts"
+      ]
+    }
+  },
+  "exclude": ["node_modules", "tmp"]
+}

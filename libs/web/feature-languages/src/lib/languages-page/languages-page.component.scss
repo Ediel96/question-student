@@ -1,0 +1,46 @@
+.languages-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--llp-space-5);
+
+  h1 {
+    margin: 0;
+  }
+}
+
+.languages-page__add {
+  display: flex;
+  align-items: center;
+  gap: var(--llp-space-3);
+}
+
+.languages-page__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--llp-space-4);
+}
+
+.languages-page__card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.languages-page__fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--llp-space-2);
+}
+
+.languages-page__meta {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--llp-color-text-muted);
+}

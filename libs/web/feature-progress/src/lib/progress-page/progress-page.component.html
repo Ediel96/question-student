@@ -1,0 +1,59 @@
+<div class="progress-page">
+  <header class="progress-page__header">
+    <h1>Progress</h1>
+    @if (languageStore.profiles().length > 0) {
+      <mat-form-field appearance="outline" class="progress-page__field">
+        <mat-label>Language</mat-label>
+        <mat-select
+          [value]="languageStore.selectedLanguageId()"
+          (selectionChange)="onLanguageChange($event.value)"
+        >
+          @for (profile of languageStore.profiles(); track profile.languageId) {
+            <mat-option [value]="profile.languageId">{{ profile.language.languageName }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+  </header>
+
+  @if (loading()) {
+    <llp-empty-state icon="hourglass_top" title="Loading progress&hellip;" />
+  } @else if (!languageStore.selectedLanguageId()) {
+    <llp-empty-state icon="translate" title="No language selected" />
+  } @else {
+    <div class="progress-page__grid">
+      <section class="progress-page__card">
+        <h2>Status distribution</h2>
+        @if (statusDistribution().length > 0) {
+          <div class="progress-page__chart progress-page__chart--small">
+            <canvas baseChart [data]="statusChartData()" [options]="chartOptions" type="doughnut"></canvas>
+          </div>
+        } @else {
+          <p class="progress-page__muted">No words started yet.</p>
+        }
+      </section>
+
+      <section class="progress-page__card">
+        <h2>Accuracy by exercise type</h2>
+        @if (exerciseAccuracy().length > 0) {
+          <div class="progress-page__chart">
+            <canvas baseChart [data]="accuracyChartData()" [options]="chartOptions" type="bar"></canvas>
+          </div>
+        } @else {
+          <p class="progress-page__muted">No reviews yet.</p>
+        }
+      </section>
+
+      <section class="progress-page__card progress-page__card--wide">
+        <h2>Study minutes per day</h2>
+        @if (timeline().length > 0) {
+          <div class="progress-page__chart">
+            <canvas baseChart [data]="minutesChartData()" [options]="chartOptions" type="bar"></canvas>
+          </div>
+        } @else {
+          <p class="progress-page__muted">No activity recorded yet.</p>
+        }
+      </section>
+    </div>
+  }
+</div>

@@ -1,0 +1,12 @@
+node_modules
+dist
+tmp
+.nx
+.angular
+.git
+.vscode
+coverage
+*.log
+.env
+.env.local
+database/generated

@@ -1,0 +1,61 @@
+<mat-sidenav-container class="shell">
+  <mat-sidenav
+    #sidenav
+    class="shell__sidenav"
+    [mode]="isMobile() ? 'over' : 'side'"
+    [opened]="isMobile() ? sidenavOpen() : true"
+    (openedChange)="sidenavOpen.set($event)"
+  >
+    <div class="shell__brand">
+      <mat-icon aria-hidden="true">school</mat-icon>
+      <span>Language Learning Platform</span>
+    </div>
+    <mat-nav-list>
+      @for (item of navItems; track item.path) {
+        <a
+          mat-list-item
+          [routerLink]="item.path"
+          routerLinkActive="shell__nav-item--active"
+          (click)="isMobile() && (sidenavOpen.set(false))"
+        >
+          <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+          <span matListItemTitle>{{ item.label }}</span>
+        </a>
+      }
+    </mat-nav-list>
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <mat-toolbar class="shell__toolbar">
+      @if (isMobile()) {
+        <button mat-icon-button aria-label="Open menu" (click)="toggleSidenav()">
+          <mat-icon>menu</mat-icon>
+        </button>
+      }
+      <span class="shell__spacer"></span>
+      <button mat-icon-button [attr.aria-label]="theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'" (click)="themeToggle.emit()">
+        <mat-icon>{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
+      </button>
+      <button mat-icon-button [matMenuTriggerFor]="userMenu" aria-label="User menu">
+        <mat-icon>account_circle</mat-icon>
+      </button>
+      <mat-menu #userMenu="matMenu">
+        @if (displayName) {
+          <div class="shell__menu-name">{{ displayName }}</div>
+        }
+        <a mat-menu-item routerLink="/profile">
+          <mat-icon>person</mat-icon>
+          <span>Profile</span>
+        </a>
+        <button mat-menu-item (click)="logout.emit()">
+          <mat-icon>logout</mat-icon>
+          <span>Log out</span>
+        </button>
+      </mat-menu>
+    </mat-toolbar>
+
+    <main class="shell__content">
+      <router-outlet></router-outlet>
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

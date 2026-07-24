@@ -1,0 +1,500 @@
+// Prisma schema for Language Learning Platform.
+// Source of truth for the functional model:
+// database/original-schema/language_learning_platform.sql
+//
+// Deviations from the original SQL (documented in docs/architecture.md §8):
+// - Primary/foreign keys use `Int` (MySQL unsigned INT) instead of
+//   `BIGINT UNSIGNED`, to keep IDs JSON-serializable without BigInt handling
+//   across the whole stack. INT UNSIGNED supports ~4.29B rows, well beyond
+//   MVP scale.
+// - CHECK constraints from the SQL (date ordering, recall level range,
+//   difficulty range) are enforced in NestJS DTOs/services instead, since
+//   Prisma's schema language has no native CHECK constraint support and the
+//   architecture already mandates business rules live in domain services.
+// - `refresh_tokens` and a `role` field on `users` are additions required by
+//   spec §5/§7 that do not exist in the original SQL.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "./generated/client"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum TextDirection {
+  ltr
+  rtl
+}
+
+enum CefrLevel {
+  A0
+  A1
+  A2
+  B1
+  B2
+  C1
+  C2
+}
+
+enum CefrTargetLevel {
+  A1
+  A2
+  B1
+  B2
+  C1
+  C2
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum GoalStatus {
+  planned
+  active
+  paused
+  completed
+  cancelled
+}
+
+enum ExampleType {
+  simple
+  daily
+  personal
+  formal
+  other
+}
+
+enum AnswerEvaluationStrategy {
+  exact
+  case_insensitive
+  contains_lemma
+  manual
+  semantic
+}
+
+enum LearningStatus {
+  new
+  not_recognized
+  recognized
+  understood
+  recalled
+  used
+  mastered
+}
+
+enum ReviewResult {
+  correct
+  incorrect
+  partial
+}
+
+// ============================================================
+// CORE
+// ============================================================
+
+model Language {
+  id            Int           @id @default(autoincrement())
+  languageCode  String        @unique @map("language_code") @db.VarChar(10)
+  languageName  String        @unique @map("language_name") @db.VarChar(100)
+  nativeName    String        @map("native_name") @db.VarChar(100)
+  writingSystem String?       @map("writing_system") @db.VarChar(100)
+  textDirection TextDirection @default(ltr) @map("text_direction")
+  isActive      Boolean       @default(true) @map("is_active")
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  nativeUsers        User[]                @relation("UserNativeLanguage")
+  languageProfiles   UserLanguageProfile[]
+  learningGoals      LearningGoal[]
+  words              Word[]
+  wordTranslations   WordTranslation[]
+  examples           Example[]
+  studySessions      StudySession[]
+  questions          Question[]
+  dailyLearningStats DailyLearningStat[]
+
+  @@map("languages")
+}
+
+model User {
+  id                  Int       @id @default(autoincrement())
+  username            String    @unique @db.VarChar(80)
+  email               String    @unique @db.VarChar(255)
+  passwordHash        String    @map("password_hash") @db.VarChar(255)
+  displayName         String?   @map("display_name") @db.VarChar(120)
+  nativeLanguageId    Int?      @map("native_language_id")
+  role                UserRole  @default(USER)
+  emailVerifiedAt     DateTime? @map("email_verified_at")
+  passwordChangedAt   DateTime? @map("password_changed_at")
+  lastLoginAt         DateTime? @map("last_login_at")
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts") @db.UnsignedSmallInt
+  lockedUntil         DateTime? @map("locked_until")
+  isActive            Boolean   @default(true) @map("is_active")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  nativeLanguage      Language?             @relation("UserNativeLanguage", fields: [nativeLanguageId], references: [id], onDelete: SetNull)
+  languageProfiles    UserLanguageProfile[]
+  learningGoals       LearningGoal[]
+  createdExamples     Example[]             @relation("ExampleCreatedBy")
+  wordProgress        UserWordProgress[]
+  studySessions       StudySession[]
+  reviewAttempts      ReviewAttempt[]
+  wordStatusHistory   WordStatusHistory[]
+  dailyLearningStats  DailyLearningStat[]
+  refreshTokens       RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
+
+  @@map("users")
+}
+
+model UserLanguageProfile {
+  id                 Int              @id @default(autoincrement())
+  userId             Int              @map("user_id")
+  languageId         Int              @map("language_id")
+  currentCefrLevel   CefrLevel        @default(A0) @map("current_cefr_level")
+  targetCefrLevel    CefrTargetLevel? @map("target_cefr_level")
+  dailyNewWordLimit  Int              @default(10) @map("daily_new_word_limit") @db.UnsignedSmallInt
+  dailyReviewLimit   Int              @default(30) @map("daily_review_limit") @db.UnsignedSmallInt
+  startedAt          DateTime         @default(dbgenerated("(curdate())")) @map("started_at") @db.Date
+  lastActivityAt     DateTime?        @map("last_activity_at")
+  totalStudyMinutes  Int              @default(0) @map("total_study_minutes") @db.UnsignedInt
+  currentStudyStreak Int              @default(0) @map("current_study_streak") @db.UnsignedInt
+  longestStudyStreak Int              @default(0) @map("longest_study_streak") @db.UnsignedInt
+  isActive           Boolean          @default(true) @map("is_active")
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  language Language @relation(fields: [languageId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, languageId], map: "uq_user_language")
+  @@map("user_language_profiles")
+}
+
+model LearningGoal {
+  id                 Int              @id @default(autoincrement())
+  userId             Int              @map("user_id")
+  languageId         Int              @map("language_id")
+  goalName           String           @map("goal_name") @db.VarChar(180)
+  targetWordCount    Int              @map("target_word_count") @db.UnsignedInt
+  startDate          DateTime         @map("start_date") @db.Date
+  targetDate         DateTime         @map("target_date") @db.Date
+  dailyNewWordTarget Int              @map("daily_new_word_target") @db.UnsignedSmallInt
+  dailyReviewTarget  Int              @default(30) @map("daily_review_target") @db.UnsignedSmallInt
+  targetCefrLevel    CefrTargetLevel? @map("target_cefr_level")
+  status             GoalStatus       @default(planned)
+  completedAt        DateTime?        @map("completed_at")
+  notes              String?          @db.Text
+  createdAt          DateTime         @default(now()) @map("created_at")
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  language           Language            @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  dailyLearningStats DailyLearningStat[]
+
+  @@map("learning_goals")
+}
+
+model Word {
+  id                         Int              @id @default(autoincrement())
+  languageId                 Int              @map("language_id")
+  word                       String           @db.VarChar(150)
+  lemma                      String?          @db.VarChar(150)
+  partOfSpeech               String           @map("part_of_speech") @db.VarChar(40)
+  pronunciation              String?          @db.VarChar(180)
+  phoneticAlphabet           String?          @default("IPA") @map("phonetic_alphabet") @db.VarChar(30)
+  definitionInTargetLanguage String?          @map("definition_in_target_language") @db.Text
+  cefrLevel                  CefrTargetLevel? @map("cefr_level")
+  frequencyRank              Int?             @map("frequency_rank") @db.UnsignedInt
+  sourceName                 String?          @map("source_name") @db.VarChar(150)
+  sourceReference            String?          @map("source_reference") @db.VarChar(500)
+  createdAt                  DateTime         @default(now()) @map("created_at")
+
+  language       Language            @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  translations   WordTranslation[]
+  categories     WordCategory[]
+  examples       Example[]
+  questions      Question[]
+  progress       UserWordProgress[]
+  reviewAttempts ReviewAttempt[]
+  statusHistory  WordStatusHistory[]
+
+  @@unique([languageId, word, partOfSpeech], map: "uq_language_word_pos")
+  @@index([languageId, cefrLevel], map: "idx_words_language_level")
+  @@index([word, languageId], map: "idx_words_lookup")
+  @@map("words")
+}
+
+model WordTranslation {
+  id                    Int      @id @default(autoincrement())
+  wordId                Int      @map("word_id")
+  translationLanguageId Int      @map("translation_language_id")
+  meaning               String   @db.Text
+  usageNote             String?  @map("usage_note") @db.Text
+  isPrimary             Boolean  @default(true) @map("is_primary")
+  createdAt             DateTime @default(now()) @map("created_at")
+
+  word                Word     @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  translationLanguage Language @relation(fields: [translationLanguageId], references: [id], onDelete: Cascade)
+
+  @@map("word_translations")
+}
+
+model Category {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique @db.VarChar(100)
+  description String? @db.Text
+  color       String? @db.VarChar(20)
+
+  words WordCategory[]
+
+  @@map("categories")
+}
+
+model WordCategory {
+  wordId     Int @map("word_id")
+  categoryId Int @map("category_id")
+
+  word     Word     @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([wordId, categoryId])
+  @@map("word_categories")
+}
+
+model Example {
+  id                    Int         @id @default(autoincrement())
+  wordId                Int         @map("word_id")
+  sentence              String      @db.Text
+  translationLanguageId Int?        @map("translation_language_id")
+  translatedSentence    String?     @map("translated_sentence") @db.Text
+  context               String?     @db.VarChar(100)
+  exampleType           ExampleType @default(simple) @map("example_type")
+  createdByUserId       Int?        @map("created_by_user_id")
+  audioUrl              String?     @map("audio_url") @db.VarChar(500)
+  createdAt             DateTime    @default(now()) @map("created_at")
+
+  word                Word      @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  translationLanguage Language? @relation(fields: [translationLanguageId], references: [id], onDelete: SetNull)
+  createdByUser       User?     @relation("ExampleCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@map("examples")
+}
+
+// ============================================================
+// EXERCISES
+// ============================================================
+
+model ExerciseType {
+  id                   Int     @id @default(autoincrement())
+  exerciseCode         String  @unique @map("exercise_code") @db.VarChar(50)
+  exerciseName         String  @map("exercise_name") @db.VarChar(100)
+  description          String? @db.Text
+  requiresAudio        Boolean @default(false) @map("requires_audio")
+  requiresManualReview Boolean @default(false) @map("requires_manual_review")
+  isActive             Boolean @default(true) @map("is_active")
+
+  questions Question[]
+
+  @@map("exercise_types")
+}
+
+model Question {
+  id                       Int                      @id @default(autoincrement())
+  wordId                   Int                      @map("word_id")
+  exerciseTypeId           Int                      @map("exercise_type_id")
+  questionLanguageId       Int?                     @map("question_language_id")
+  questionText             String                   @map("question_text") @db.Text
+  correctAnswer            String?                  @map("correct_answer") @db.Text
+  acceptedAnswers          Json?                    @map("accepted_answers")
+  explanation              String?                  @db.Text
+  answerEvaluationStrategy AnswerEvaluationStrategy @default(case_insensitive) @map("answer_evaluation_strategy")
+  audioUrl                 String?                  @map("audio_url") @db.VarChar(500)
+  difficulty               Int                      @default(3) @db.TinyInt
+  isActive                 Boolean                  @default(true) @map("is_active")
+  createdAt                DateTime                 @default(now()) @map("created_at")
+
+  word             Word             @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  exerciseType     ExerciseType     @relation(fields: [exerciseTypeId], references: [id], onDelete: Restrict)
+  questionLanguage Language?        @relation(fields: [questionLanguageId], references: [id], onDelete: SetNull)
+  options          QuestionOption[]
+  reviewAttempts   ReviewAttempt[]
+
+  @@map("questions")
+}
+
+model QuestionOption {
+  id           Int     @id @default(autoincrement())
+  questionId   Int     @map("question_id")
+  optionText   String  @map("option_text") @db.Text
+  isCorrect    Boolean @default(false) @map("is_correct")
+  displayOrder Int     @default(1) @map("display_order") @db.UnsignedSmallInt
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("question_options")
+}
+
+// ============================================================
+// PROGRESS AND HISTORY
+// ============================================================
+
+model UserWordProgress {
+  id                   Int            @id @default(autoincrement())
+  userId               Int            @map("user_id")
+  wordId               Int            @map("word_id")
+  learningStatus       LearningStatus @default(new) @map("learning_status")
+  difficulty           Int            @default(3) @db.TinyInt
+  firstSeenAt          DateTime?      @map("first_seen_at")
+  firstStudiedAt       DateTime?      @map("first_studied_at")
+  lastReviewAt         DateTime?      @map("last_review_at")
+  nextReviewAt         DateTime?      @map("next_review_at")
+  masteredAt           DateTime?      @map("mastered_at")
+  totalReviews         Int            @default(0) @map("total_reviews") @db.UnsignedInt
+  correctReviews       Int            @default(0) @map("correct_reviews") @db.UnsignedInt
+  incorrectReviews     Int            @default(0) @map("incorrect_reviews") @db.UnsignedInt
+  currentCorrectStreak Int            @default(0) @map("current_correct_streak") @db.UnsignedInt
+  longestCorrectStreak Int            @default(0) @map("longest_correct_streak") @db.UnsignedInt
+  easeFactor           Decimal        @default(2.50) @map("ease_factor") @db.Decimal(4, 2)
+  reviewIntervalDays   Int            @default(0) @map("review_interval_days") @db.UnsignedInt
+  personalNote         String?        @map("personal_note") @db.Text
+  createdAt            DateTime       @default(now()) @map("created_at")
+  updatedAt            DateTime       @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  word Word @relation(fields: [wordId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, wordId], map: "uq_user_word")
+  @@index([userId, nextReviewAt], map: "idx_progress_due")
+  @@index([userId, learningStatus], map: "idx_progress_status")
+  @@map("user_word_progress")
+}
+
+model StudySession {
+  id                 Int       @id @default(autoincrement())
+  userId             Int       @map("user_id")
+  languageId         Int       @map("language_id")
+  startedAt          DateTime  @map("started_at")
+  endedAt            DateTime? @map("ended_at")
+  newWordsCount      Int       @default(0) @map("new_words_count") @db.UnsignedSmallInt
+  reviewedWordsCount Int       @default(0) @map("reviewed_words_count") @db.UnsignedSmallInt
+  correctAnswers     Int       @default(0) @map("correct_answers") @db.UnsignedSmallInt
+  incorrectAnswers   Int       @default(0) @map("incorrect_answers") @db.UnsignedSmallInt
+  notes              String?   @db.Text
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  language       Language        @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  reviewAttempts ReviewAttempt[]
+
+  @@map("study_sessions")
+}
+
+model ReviewAttempt {
+  id                  Int          @id @default(autoincrement())
+  userId              Int          @map("user_id")
+  wordId              Int          @map("word_id")
+  questionId          Int?         @map("question_id")
+  studySessionId      Int?         @map("study_session_id")
+  reviewedAt          DateTime     @default(now()) @map("reviewed_at")
+  userAnswer          String?      @map("user_answer") @db.Text
+  correctAnswer       String?      @map("correct_answer") @db.Text
+  result              ReviewResult
+  responseTimeSeconds Decimal?     @map("response_time_seconds") @db.Decimal(7, 2)
+  recallLevel         Int          @map("recall_level") @db.TinyInt
+  statusBefore        String?      @map("status_before") @db.VarChar(30)
+  statusAfter         String       @map("status_after") @db.VarChar(30)
+  nextReviewAt        DateTime?    @map("next_review_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  word         Word          @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  question     Question?     @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  studySession StudySession? @relation(fields: [studySessionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, reviewedAt], map: "idx_attempts_user_date")
+  @@index([userId, wordId, reviewedAt], map: "idx_attempts_word_date")
+  @@map("review_attempts")
+}
+
+model WordStatusHistory {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  wordId    Int      @map("word_id")
+  oldStatus String?  @map("old_status") @db.VarChar(30)
+  newStatus String   @map("new_status") @db.VarChar(30)
+  reason    String?  @db.VarChar(255)
+  changedAt DateTime @default(now()) @map("changed_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  word Word @relation(fields: [wordId], references: [id], onDelete: Cascade)
+
+  @@index([userId, wordId, changedAt], map: "idx_status_history_user_word")
+  @@map("word_status_history")
+}
+
+model DailyLearningStat {
+  id               Int      @id @default(autoincrement())
+  userId           Int      @map("user_id")
+  languageId       Int      @map("language_id")
+  goalId           Int?     @map("goal_id")
+  progressDate     DateTime @map("progress_date") @db.Date
+  newWordsStudied  Int      @default(0) @map("new_words_studied") @db.UnsignedSmallInt
+  wordsRecognized  Int      @default(0) @map("words_recognized") @db.UnsignedSmallInt
+  wordsUnderstood  Int      @default(0) @map("words_understood") @db.UnsignedSmallInt
+  wordsMastered    Int      @default(0) @map("words_mastered") @db.UnsignedSmallInt
+  wordsReviewed    Int      @default(0) @map("words_reviewed") @db.UnsignedSmallInt
+  correctAnswers   Int      @default(0) @map("correct_answers") @db.UnsignedSmallInt
+  incorrectAnswers Int      @default(0) @map("incorrect_answers") @db.UnsignedSmallInt
+  studyMinutes     Int      @default(0) @map("study_minutes") @db.UnsignedSmallInt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  language Language      @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  goal     LearningGoal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, languageId, progressDate], map: "uq_daily_user_language")
+  @@map("daily_learning_stats")
+}
+
+// ============================================================
+// AUTH SUPPORT
+// ============================================================
+
+/// Rotating refresh tokens. Only a hash of the raw token is stored;
+/// the raw value lives solely in the client's HttpOnly cookie. `familyId`
+/// groups a chain of rotations so a reused/stolen token can be detected and
+/// the whole family revoked at once.
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  familyId  String    @map("family_id") @db.VarChar(36)
+  tokenHash String    @unique @map("token_hash") @db.VarChar(255)
+  createdAt DateTime  @default(now()) @map("created_at")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  userAgent String?   @map("user_agent") @db.VarChar(255)
+  ipAddress String?   @map("ip_address") @db.VarChar(45)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_refresh_tokens_user")
+  @@index([familyId], map: "idx_refresh_tokens_family")
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  tokenHash String    @unique @map("token_hash") @db.VarChar(255)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_reset_tokens")
+}

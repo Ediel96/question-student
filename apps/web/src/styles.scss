@@ -1,0 +1,110 @@
+@use '@angular/material' as mat;
+
+// ============================================================
+// Design tokens (spec §10) — swap these to rebrand.
+// ============================================================
+:root {
+  // Semantic colors
+  --llp-color-primary: #2563eb; // blue
+  --llp-color-secondary: #7c3aed; // purple
+  --llp-color-success: #16a34a; // correct answers
+  --llp-color-error: #dc2626; // errors
+  --llp-color-pending: #ea580c; // reviews due
+
+  --llp-color-surface: #ffffff;
+  --llp-color-surface-alt: #f8fafc;
+  --llp-color-border: #e2e8f0;
+  --llp-color-text: #0f172a;
+  --llp-color-text-muted: #64748b;
+
+  // Spacing scale
+  --llp-space-1: 0.25rem;
+  --llp-space-2: 0.5rem;
+  --llp-space-3: 0.75rem;
+  --llp-space-4: 1rem;
+  --llp-space-5: 1.5rem;
+  --llp-space-6: 2rem;
+  --llp-space-8: 3rem;
+
+  // Radii
+  --llp-radius-sm: 6px;
+  --llp-radius-md: 10px;
+  --llp-radius-lg: 16px;
+
+  // Typography
+  --llp-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+:root[data-theme='dark'] {
+  --llp-color-surface: #0f172a;
+  --llp-color-surface-alt: #1e293b;
+  --llp-color-border: #334155;
+  --llp-color-text: #f1f5f9;
+  --llp-color-text-muted: #94a3b8;
+}
+
+// ============================================================
+// Angular Material theme
+// ============================================================
+$llp-light-theme: mat.define-theme(
+  (
+    color: (
+      theme-type: light,
+      primary: mat.$blue-palette,
+      tertiary: mat.$violet-palette,
+    ),
+    typography: (
+      plain-family: system-ui,
+      brand-family: system-ui,
+    ),
+    density: (
+      scale: 0,
+    ),
+  )
+);
+
+$llp-dark-theme: mat.define-theme(
+  (
+    color: (
+      theme-type: dark,
+      primary: mat.$blue-palette,
+      tertiary: mat.$violet-palette,
+    ),
+    typography: (
+      plain-family: system-ui,
+      brand-family: system-ui,
+    ),
+    density: (
+      scale: 0,
+    ),
+  )
+);
+
+html {
+  @include mat.core();
+  @include mat.all-component-themes($llp-light-theme);
+}
+
+:root[data-theme='dark'] {
+  @include mat.all-component-themes($llp-dark-theme);
+}
+
+// ============================================================
+// Global resets
+// ============================================================
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  font-family: var(--llp-font-family);
+  background: var(--llp-color-surface-alt);
+  color: var(--llp-color-text);
+}
+
+a {
+  color: var(--llp-color-primary);
+}

@@ -1,0 +1,130 @@
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import {
+  type NextQuestion,
+  type RecordReviewResponse,
+  StudyApiService,
+} from '@language-learning-platform/web-data-access';
+import { RECALL_LEVELS, RECALL_LEVEL_LABELS } from '@language-learning-platform/shared-constants';
+import { EmptyStateComponent } from '@language-learning-platform/web-ui';
+
+type Phase = 'loading' | 'answering' | 'rating' | 'result' | 'done';
+
+@Component({
+  selector: 'llp-exercise-player-page',
+  standalone: true,
+  imports: [
+    DatePipe,
+    FormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    EmptyStateComponent,
+  ],
+  templateUrl: './exercise-player-page.component.html',
+  styleUrl: './exercise-player-page.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ExercisePlayerPageComponent implements OnInit {
+  private readonly studyApi = inject(StudyApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  protected readonly recallLevels = RECALL_LEVELS;
+  protected readonly recallLevelLabels = RECALL_LEVEL_LABELS;
+
+  protected readonly phase = signal<Phase>('loading');
+  protected readonly question = signal<NextQuestion | null>(null);
+  protected readonly typedAnswer = signal('');
+  protected readonly selectedRecallLevel = signal<number | null>(null);
+  protected readonly result = signal<RecordReviewResponse | null>(null);
+
+  protected readonly submittedAnswer = signal('');
+
+  private languageId!: number;
+  private wordIdOverride: number | undefined;
+  private sessionId: number | undefined;
+  private questionShownAt = 0;
+
+  async ngOnInit(): Promise<void> {
+    const params = this.route.snapshot.queryParamMap;
+    this.languageId = Number(params.get('languageId'));
+    this.wordIdOverride = params.get('wordId') ? Number(params.get('wordId')) : undefined;
+
+    if (!this.languageId) {
+      this.phase.set('done');
+      return;
+    }
+
+    const session = await this.studyApi.startSession(this.languageId);
+    this.sessionId = session.id;
+    await this.loadNextQuestion();
+  }
+
+  selectOption(text: string): void {
+    this.submittedAnswer.set(text);
+    this.phase.set('rating');
+  }
+
+  submitTypedAnswer(): void {
+    if (!this.typedAnswer().trim()) return;
+    this.submittedAnswer.set(this.typedAnswer().trim());
+    this.phase.set('rating');
+  }
+
+  async rate(level: number): Promise<void> {
+    const question = this.question();
+    if (!question) return;
+
+    this.selectedRecallLevel.set(level);
+    const responseTimeSeconds = (Date.now() - this.questionShownAt) / 1000;
+
+    const result = await this.studyApi.recordReview({
+      wordId: question.wordId,
+      questionId: question.questionId,
+      studySessionId: this.sessionId,
+      userAnswer: this.submittedAnswer(),
+      recallLevel: level,
+      responseTimeSeconds,
+    });
+
+    this.result.set(result);
+    this.phase.set('result');
+  }
+
+  async nextWord(): Promise<void> {
+    this.wordIdOverride = undefined;
+    await this.loadNextQuestion();
+  }
+
+  async finish(): Promise<void> {
+    if (this.sessionId) {
+      await this.studyApi.finishSession(this.sessionId);
+    }
+    await this.router.navigate(['/study']);
+  }
+
+  private async loadNextQuestion(): Promise<void> {
+    this.phase.set('loading');
+    this.typedAnswer.set('');
+    this.submittedAnswer.set('');
+    this.selectedRecallLevel.set(null);
+    this.result.set(null);
+
+    const next = await this.studyApi.nextQuestion(this.languageId, this.wordIdOverride);
+    if (!next) {
+      this.phase.set('done');
+      return;
+    }
+
+    this.question.set(next);
+    this.questionShownAt = Date.now();
+    this.phase.set('answering');
+  }
+}

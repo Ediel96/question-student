@@ -1,0 +1,46 @@
+.shell {
+  height: 100vh;
+}
+
+.shell__sidenav {
+  width: 260px;
+  border-right: 1px solid var(--llp-color-border);
+  padding: var(--llp-space-4) 0;
+}
+
+.shell__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--llp-space-2);
+  padding: 0 var(--llp-space-4) var(--llp-space-4);
+  font-weight: 600;
+}
+
+.shell__nav-item--active {
+  background: color-mix(in srgb, var(--llp-color-primary) 12%, transparent);
+  color: var(--llp-color-primary);
+}
+
+.shell__toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  border-bottom: 1px solid var(--llp-color-border);
+  background: var(--llp-color-surface);
+}
+
+.shell__spacer {
+  flex: 1 1 auto;
+}
+
+.shell__content {
+  padding: var(--llp-space-5);
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.shell__menu-name {
+  padding: var(--llp-space-2) var(--llp-space-4);
+  font-weight: 600;
+  color: var(--llp-color-text-muted);
+}

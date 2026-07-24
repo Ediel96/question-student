@@ -1,0 +1,80 @@
+<div class="profile-page">
+  <h1>Profile &amp; Security</h1>
+
+  <section class="profile-page__section">
+    <h2>Profile</h2>
+    <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="profile-page__form">
+      @if (profileSaved()) {
+        <div class="profile-page__success" role="status">Profile updated.</div>
+      }
+      <mat-form-field appearance="outline">
+        <mat-label>Username</mat-label>
+        <input matInput [value]="authStore.currentUser()?.username" disabled />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Email</mat-label>
+        <input matInput [value]="authStore.currentUser()?.email" disabled />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Display name</mat-label>
+        <input matInput formControlName="displayName" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Native language</mat-label>
+        <mat-select formControlName="nativeLanguageId">
+          @for (language of languages(); track language.id) {
+            <mat-option [value]="language.id">{{ language.languageName }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <button mat-flat-button color="primary" type="submit">Save profile</button>
+    </form>
+  </section>
+
+  <section class="profile-page__section">
+    <h2>Change password</h2>
+    <form [formGroup]="passwordForm" (ngSubmit)="changePassword()" class="profile-page__form">
+      @if (passwordSaved()) {
+        <div class="profile-page__success" role="status">Password changed. Other sessions were signed out.</div>
+      }
+      @if (passwordError()) {
+        <div class="profile-page__error" role="alert">{{ passwordError() }}</div>
+      }
+      <mat-form-field appearance="outline">
+        <mat-label>Current password</mat-label>
+        <input matInput type="password" formControlName="currentPassword" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>New password</mat-label>
+        <input matInput type="password" formControlName="newPassword" />
+        <mat-hint>At least 8 characters, with uppercase, lowercase, and a number.</mat-hint>
+      </mat-form-field>
+      <button mat-flat-button color="primary" type="submit">Change password</button>
+    </form>
+  </section>
+
+  <section class="profile-page__section">
+    <div class="profile-page__section-header">
+      <h2>Active sessions</h2>
+      <button mat-button color="warn" (click)="logoutAllDevices()">Log out of all devices</button>
+    </div>
+    <mat-list>
+      @for (session of sessions(); track session.id) {
+        <mat-list-item>
+          <span matListItemTitle>
+            {{ session.userAgent || 'Unknown device' }}
+            @if (session.isCurrent) {
+              <strong> (this device)</strong>
+            }
+          </span>
+          <span matListItemLine>Created {{ session.createdAt | date: 'medium' }}</span>
+          @if (!session.isCurrent) {
+            <button mat-icon-button matListItemMeta aria-label="Revoke session" (click)="revokeSession(session)">
+              <mat-icon>close</mat-icon>
+            </button>
+          }
+        </mat-list-item>
+      }
+    </mat-list>
+  </section>
+</div>

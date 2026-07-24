@@ -1,0 +1,56 @@
+<div class="study-today">
+  <header class="study-today__header">
+    <h1>Study today</h1>
+    @if (languageStore.profiles().length > 0) {
+      <mat-form-field appearance="outline" class="study-today__language-select">
+        <mat-label>Language</mat-label>
+        <mat-select
+          [value]="languageStore.selectedLanguageId()"
+          (selectionChange)="onLanguageChange($event.value)"
+        >
+          @for (profile of languageStore.profiles(); track profile.languageId) {
+            <mat-option [value]="profile.languageId">{{ profile.language.languageName }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+  </header>
+
+  @if (loading()) {
+    <llp-empty-state icon="hourglass_top" title="Loading today's plan&hellip;" />
+  } @else if (!today()) {
+    <llp-empty-state icon="translate" title="No language selected" message="Add a language to start studying." />
+  } @else {
+    <section class="study-today__summary">
+      <div>
+        <span class="study-today__summary-label">New words</span>
+        <span class="study-today__summary-value">{{ today()!.newWordsStudiedToday }} / {{ today()!.newWordsGoal }}</span>
+        <mat-progress-bar mode="determinate" [value]="(today()!.newWordsStudiedToday / today()!.newWordsGoal) * 100"></mat-progress-bar>
+      </div>
+      <div>
+        <span class="study-today__summary-label">Reviews</span>
+        <span class="study-today__summary-value">{{ today()!.reviewsCompletedToday }} / {{ today()!.reviewsGoal }}</span>
+        <mat-progress-bar mode="determinate" [value]="(today()!.reviewsCompletedToday / today()!.reviewsGoal) * 100"></mat-progress-bar>
+      </div>
+      <div>
+        <span class="study-today__summary-label">Estimated time</span>
+        <span class="study-today__summary-value">{{ today()!.estimatedMinutesRemaining }} min</span>
+      </div>
+    </section>
+
+    @if (today()!.dueWords.length > 0) {
+      <section class="study-today__due">
+        <h2>Words due for review</h2>
+        <mat-chip-set>
+          @for (word of today()!.dueWords; track word.wordId) {
+            <mat-chip (click)="startStudying(word.wordId)">{{ word.word }}</mat-chip>
+          }
+        </mat-chip-set>
+      </section>
+    }
+
+    <button mat-flat-button color="primary" class="study-today__cta" (click)="startStudying()">
+      Continue studying
+    </button>
+  }
+</div>

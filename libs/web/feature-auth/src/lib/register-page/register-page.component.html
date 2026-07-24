@@ -1,0 +1,86 @@
+<div class="auth-page">
+  <form class="auth-card" [formGroup]="form" (ngSubmit)="submit()" novalidate aria-labelledby="register-title">
+    <h1 id="register-title">Create your account</h1>
+
+    @if (success()) {
+      <div class="auth-card__success" role="status">Account created! Redirecting to sign in&hellip;</div>
+    }
+    @if (errorMessage()) {
+      <div class="auth-card__error" role="alert">{{ errorMessage() }}</div>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Username</mat-label>
+      <input matInput formControlName="username" autocomplete="username" required />
+      @if (form.controls.username.invalid && form.controls.username.touched) {
+        <mat-error>Username must be 3-80 characters.</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Display name</mat-label>
+      <input matInput formControlName="displayName" autocomplete="name" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Email</mat-label>
+      <input matInput type="email" formControlName="email" autocomplete="email" required />
+      @if (form.controls.email.invalid && form.controls.email.touched) {
+        <mat-error>A valid email is required.</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Native language</mat-label>
+      <mat-select formControlName="nativeLanguageId">
+        @for (language of languages(); track language.id) {
+          <mat-option [value]="language.id">{{ language.languageName }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Password</mat-label>
+      <input
+        matInput
+        [type]="hidePassword() ? 'password' : 'text'"
+        formControlName="password"
+        autocomplete="new-password"
+        required
+      />
+      <button
+        mat-icon-button
+        matSuffix
+        type="button"
+        [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
+        (click)="hidePassword.set(!hidePassword())"
+      >
+        <mat-icon>{{ hidePassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
+      </button>
+      <mat-hint>At least {{ passwordMinLength }} characters, with an uppercase letter, a lowercase letter, and a number.</mat-hint>
+      @if (form.controls.password.invalid && form.controls.password.touched) {
+        <mat-error>Password does not meet the requirements.</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Confirm password</mat-label>
+      <input matInput [type]="hidePassword() ? 'password' : 'text'" formControlName="confirmPassword" required />
+      @if (form.errors?.['passwordMismatch'] && form.controls.confirmPassword.touched) {
+        <mat-error>Passwords do not match.</mat-error>
+      }
+    </mat-form-field>
+
+    <button mat-flat-button color="primary" type="submit" [disabled]="submitting()">
+      @if (submitting()) {
+        <mat-spinner diameter="20"></mat-spinner>
+      } @else {
+        Create account
+      }
+    </button>
+
+    <p class="auth-card__footer">
+      Already have an account? <a routerLink="/login">Sign in</a>
+    </p>
+  </form>
+</div>

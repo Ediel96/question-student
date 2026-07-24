@@ -1,0 +1,57 @@
+.profile-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--llp-space-6);
+  max-width: 640px;
+
+  h1 {
+    margin: 0;
+  }
+}
+
+.profile-page__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--llp-space-3);
+  padding: var(--llp-space-4);
+  background: var(--llp-color-surface);
+  border: 1px solid var(--llp-color-border);
+  border-radius: var(--llp-radius-md);
+
+  h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+}
+
+.profile-page__section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.profile-page__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--llp-space-3);
+}
+
+.profile-page__success {
+  padding: var(--llp-space-3);
+  border-radius: var(--llp-radius-sm);
+  background: color-mix(in srgb, var(--llp-color-success) 12%, transparent);
+  color: var(--llp-color-success);
+  font-size: 0.9rem;
+}
+
+.profile-page__error {
+  padding: var(--llp-space-3);
+  border-radius: var(--llp-radius-sm);
+  background: color-mix(in srgb, var(--llp-color-error) 12%, transparent);
+  color: var(--llp-color-error);
+  font-size: 0.9rem;
+}
