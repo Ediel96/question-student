@@ -1,9 +1,24 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@language-learning-platform/api-database';
-import { LEARNING_STATUSES, type LearningStatus } from '@language-learning-platform/shared-constants';
+import {
+  LEARNING_STATUSES,
+  accessibleTargetCefrLevels,
+  type LearningStatus,
+} from '@language-learning-platform/shared-constants';
 
-const RECOGNIZED_OR_BETTER: LearningStatus[] = ['recognized', 'understood', 'recalled', 'used', 'mastered'];
-const UNDERSTOOD_OR_BETTER: LearningStatus[] = ['understood', 'recalled', 'used', 'mastered'];
+const RECOGNIZED_OR_BETTER: LearningStatus[] = [
+  'recognized',
+  'understood',
+  'recalled',
+  'used',
+  'mastered',
+];
+const UNDERSTOOD_OR_BETTER: LearningStatus[] = [
+  'understood',
+  'recalled',
+  'used',
+  'mastered',
+];
 
 @Injectable()
 export class ProgressService {
@@ -22,25 +37,47 @@ export class ProgressService {
       });
     }
 
+    const currentLevel = accessibleTargetCefrLevels(
+      profile.currentCefrLevel,
+    ).at(-1);
+    const wordScope = {
+      languageId,
+      ...(currentLevel ? { cefrLevel: currentLevel } : { id: -1 }),
+    };
     const [statusCounts, reviewsDue, sums] = await Promise.all([
       this.prisma.userWordProgress.groupBy({
         by: ['learningStatus'],
-        where: { userId, word: { languageId } },
+        where: { userId, word: wordScope },
         _count: { _all: true },
       }),
       this.prisma.userWordProgress.count({
-        where: { userId, word: { languageId }, OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: new Date() } }] },
+        where: {
+          userId,
+          word: wordScope,
+          OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: new Date() } }],
+        },
       }),
       this.prisma.userWordProgress.aggregate({
-        where: { userId, word: { languageId } },
+        where: { userId, word: wordScope },
         _sum: { totalReviews: true, correctReviews: true },
       }),
     ]);
 
-    const countByStatus = new Map(statusCounts.map((row) => [row.learningStatus, row._count._all]));
-    const totalWordsStarted = statusCounts.reduce((sum, row) => sum + row._count._all, 0);
-    const wordsRecognizedOrBetter = RECOGNIZED_OR_BETTER.reduce((sum, s) => sum + (countByStatus.get(s) ?? 0), 0);
-    const wordsUnderstoodOrBetter = UNDERSTOOD_OR_BETTER.reduce((sum, s) => sum + (countByStatus.get(s) ?? 0), 0);
+    const countByStatus = new Map(
+      statusCounts.map((row) => [row.learningStatus, row._count._all]),
+    );
+    const totalWordsStarted = statusCounts.reduce(
+      (sum, row) => sum + row._count._all,
+      0,
+    );
+    const wordsRecognizedOrBetter = RECOGNIZED_OR_BETTER.reduce(
+      (sum, s) => sum + (countByStatus.get(s) ?? 0),
+      0,
+    );
+    const wordsUnderstoodOrBetter = UNDERSTOOD_OR_BETTER.reduce(
+      (sum, s) => sum + (countByStatus.get(s) ?? 0),
+      0,
+    );
     const masteredWords = countByStatus.get('mastered') ?? 0;
     const totalReviews = sums._sum.totalReviews ?? 0;
     const correctReviews = sums._sum.correctReviews ?? 0;
@@ -57,7 +94,10 @@ export class ProgressService {
       reviewsDue,
       totalReviews,
       correctReviews,
-      accuracyPercentage: totalReviews > 0 ? Math.round((correctReviews / totalReviews) * 10000) / 100 : null,
+      accuracyPercentage:
+        totalReviews > 0
+          ? Math.round((correctReviews / totalReviews) * 10000) / 100
+          : null,
       totalStudyMinutes: profile.totalStudyMinutes,
       currentStudyStreak: profile.currentStudyStreak,
       longestStudyStreak: profile.longestStudyStreak,
@@ -96,8 +136,13 @@ export class ProgressService {
       where: { userId, word: { languageId } },
       _count: { _all: true },
     });
-    const countByStatus = new Map(statusCounts.map((row) => [row.learningStatus, row._count._all]));
-    return LEARNING_STATUSES.map((status) => ({ status, count: countByStatus.get(status) ?? 0 }));
+    const countByStatus = new Map(
+      statusCounts.map((row) => [row.learningStatus, row._count._all]),
+    );
+    return LEARNING_STATUSES.map((status) => ({
+      status,
+      count: countByStatus.get(status) ?? 0,
+    }));
   }
 
   async exerciseAccuracy(userId: number, languageId: number) {
@@ -105,11 +150,20 @@ export class ProgressService {
       where: { userId, word: { languageId } },
       select: {
         result: true,
-        question: { select: { exerciseType: { select: { exerciseCode: true, exerciseName: true } } } },
+        question: {
+          select: {
+            exerciseType: {
+              select: { exerciseCode: true, exerciseName: true },
+            },
+          },
+        },
       },
     });
 
-    const byExercise = new Map<string, { exerciseName: string; total: number; correct: number }>();
+    const byExercise = new Map<
+      string,
+      { exerciseName: string; total: number; correct: number }
+    >();
     for (const attempt of attempts) {
       const exerciseType = attempt.question?.exerciseType;
       if (!exerciseType) continue;
@@ -127,7 +181,10 @@ export class ProgressService {
       exerciseCode,
       exerciseName: bucket.exerciseName,
       totalAttempts: bucket.total,
-      accuracyPercentage: bucket.total > 0 ? Math.round((bucket.correct / bucket.total) * 10000) / 100 : 0,
+      accuracyPercentage:
+        bucket.total > 0
+          ? Math.round((bucket.correct / bucket.total) * 10000) / 100
+          : 0,
     }));
   }
 
@@ -135,7 +192,10 @@ export class ProgressService {
   async wordHistory(userId: number, wordId: number) {
     const word = await this.prisma.word.findUnique({ where: { id: wordId } });
     if (!word) {
-      throw new NotFoundException({ code: 'WORD_NOT_FOUND', message: 'Word not found.' });
+      throw new NotFoundException({
+        code: 'WORD_NOT_FOUND',
+        message: 'Word not found.',
+      });
     }
 
     return this.prisma.reviewAttempt.findMany({

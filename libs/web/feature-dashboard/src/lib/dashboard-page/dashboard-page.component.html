@@ -68,22 +68,89 @@
       </button>
     </llp-empty-state>
   } @else if (dashboard()) {
-    <section class="dashboard__continue" aria-labelledby="continue-title">
-      <div>
-        <span class="dashboard__section-kicker">Recommended next</span>
-        <h2 id="continue-title">
-          Continue studying {{ dashboard()!.languageName }}
-        </h2>
-        <p>
-          {{ dashboard()!.reviewsDue }} reviews are ready · Current level
-          {{ dashboard()!.currentCefrLevel }}
-        </p>
-      </div>
-      <a mat-flat-button routerLink="/study">
-        Continue studying
-        <mat-icon iconPositionEnd>arrow_forward</mat-icon>
-      </a>
-    </section>
+    @if (studyToday(); as today) {
+      <section class="dashboard__study-today" aria-labelledby="continue-title">
+        <div class="dashboard__study-heading">
+          <div>
+            <span class="dashboard__section-kicker">Recommended next</span>
+            <h2 id="continue-title">
+              Study Today · {{ today.languageName }}
+              {{ today.currentCefrLevel }}
+            </h2>
+          </div>
+          <strong>{{ today.levelProgress.percentage }}%</strong>
+        </div>
+        <span class="dashboard__progress-label">Level progress</span>
+        <mat-progress-bar
+          mode="determinate"
+          [value]="today.levelProgress.percentage"
+          [attr.aria-label]="
+            today.languageName +
+            ' ' +
+            today.currentCefrLevel +
+            ' level progress ' +
+            today.levelProgress.percentage +
+            '%'
+          "
+        ></mat-progress-bar>
+
+        <dl class="dashboard__level-metrics">
+          <div>
+            <dt>Words available</dt>
+            <dd>{{ today.levelProgress.wordsAvailable }}</dd>
+          </div>
+          <div>
+            <dt>Words started</dt>
+            <dd>{{ today.levelProgress.wordsStarted }}</dd>
+          </div>
+          <div>
+            <dt>In progress</dt>
+            <dd>{{ today.levelProgress.wordsInProgress }}</dd>
+          </div>
+          <div>
+            <dt>Mastered</dt>
+            <dd>{{ today.levelProgress.wordsMastered }}</dd>
+          </div>
+        </dl>
+
+        <div class="dashboard__today-row">
+          <dl class="dashboard__today-metrics">
+            <div>
+              <dt>New words</dt>
+              <dd>
+                {{ today.newWordsStudiedToday }} / {{ today.newWordsGoal }}
+              </dd>
+            </div>
+            <div>
+              <dt>Reviews</dt>
+              <dd>
+                {{ today.reviewsCompletedToday }} / {{ today.reviewsGoal }}
+              </dd>
+            </div>
+            <div>
+              <dt>Learned today</dt>
+              <dd>{{ today.wordsLearnedToday }}</dd>
+            </div>
+            <div>
+              <dt>Advanced today</dt>
+              <dd>{{ today.wordsAdvancedToday }}</dd>
+            </div>
+            <div>
+              <dt>Mastered today</dt>
+              <dd>{{ today.wordsMasteredToday }}</dd>
+            </div>
+            <div>
+              <dt>Pending review</dt>
+              <dd>{{ today.wordsDueCount }}</dd>
+            </div>
+          </dl>
+          <a mat-flat-button routerLink="/study">
+            Continue studying
+            <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+          </a>
+        </div>
+      </section>
+    }
 
     <section class="dashboard__stats" aria-label="Learning summary">
       <article class="dashboard__stat dashboard__stat--due">

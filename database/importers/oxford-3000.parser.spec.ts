@@ -92,6 +92,13 @@ test('preserves homograph identifiers when the PDF has no sense qualifier', () =
   assert.equal(entries[1].senseLabel, 'homograph 2');
 });
 
+test('normalizes BOM and decomposed Unicode characters', () => {
+  const entries = parseOxford3000Text('\uFEFFA1\ncafe\u0301 n.');
+
+  assert.equal(entries[0].word, 'café');
+  assert.equal(entries[0].lemma, 'café');
+});
+
 test('summarizes expanded database rows by CEFR level', () => {
   const entries = parseOxford3000Text(`
     A1

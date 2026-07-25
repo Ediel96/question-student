@@ -39,7 +39,6 @@ export interface AddLanguageRequest {
 }
 
 export interface UpdateLanguageProfileRequest {
-  currentCefrLevel?: string;
   targetCefrLevel?: string;
   dailyNewWordLimit?: number;
   dailyReviewLimit?: number;
@@ -55,20 +54,35 @@ export class LanguagesApiService {
   }
 
   async listMine(): Promise<UserLanguageProfile[]> {
-    return firstValueFrom(this.http.get<UserLanguageProfile[]>(`${BASE}/users/me/languages`));
+    return firstValueFrom(
+      this.http.get<UserLanguageProfile[]>(`${BASE}/users/me/languages`),
+    );
   }
 
   async add(request: AddLanguageRequest): Promise<UserLanguageProfile> {
-    return firstValueFrom(this.http.post<UserLanguageProfile>(`${BASE}/users/me/languages`, request));
+    return firstValueFrom(
+      this.http.post<UserLanguageProfile>(
+        `${BASE}/users/me/languages`,
+        request,
+      ),
+    );
   }
 
-  async update(languageId: number, request: UpdateLanguageProfileRequest): Promise<UserLanguageProfile> {
+  async update(
+    languageId: number,
+    request: UpdateLanguageProfileRequest,
+  ): Promise<UserLanguageProfile> {
     return firstValueFrom(
-      this.http.patch<UserLanguageProfile>(`${BASE}/users/me/languages/${languageId}`, request),
+      this.http.patch<UserLanguageProfile>(
+        `${BASE}/users/me/languages/${languageId}`,
+        request,
+      ),
     );
   }
 
   async remove(languageId: number): Promise<void> {
-    await firstValueFrom(this.http.delete(`${BASE}/users/me/languages/${languageId}`));
+    await firstValueFrom(
+      this.http.delete(`${BASE}/users/me/languages/${languageId}`),
+    );
   }
 }

@@ -273,7 +273,7 @@ model UserLanguageProfile {
   id                 Int              @id @default(autoincrement())
   userId             Int              @map("user_id")
   languageId         Int              @map("language_id")
-  currentCefrLevel   CefrLevel        @default(A0) @map("current_cefr_level")
+  currentCefrLevel   CefrLevel        @default(A1) @map("current_cefr_level")
   targetCefrLevel    CefrTargetLevel? @map("target_cefr_level")
   dailyNewWordLimit  Int              @default(10) @map("daily_new_word_limit") @db.UnsignedSmallInt
   dailyReviewLimit   Int              @default(30) @map("daily_review_limit") @db.UnsignedSmallInt

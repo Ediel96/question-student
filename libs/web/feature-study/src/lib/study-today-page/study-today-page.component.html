@@ -1,6 +1,15 @@
 <div class="study-today">
   <header class="study-today__header">
-    <h1>Study today</h1>
+    <div>
+      <p class="study-today__eyebrow">Focused session</p>
+      <h1>
+        @if (today(); as plan) {
+          Study Today · {{ plan.languageName }} {{ plan.currentCefrLevel }}
+        } @else {
+          Study Today
+        }
+      </h1>
+    </div>
     @if (languageStore.profiles().length > 0) {
       <mat-form-field appearance="outline" class="study-today__language-select">
         <mat-label>Language</mat-label>
@@ -9,7 +18,9 @@
           (selectionChange)="onLanguageChange($event.value)"
         >
           @for (profile of languageStore.profiles(); track profile.languageId) {
-            <mat-option [value]="profile.languageId">{{ profile.language.languageName }}</mat-option>
+            <mat-option [value]="profile.languageId">{{
+              profile.language.languageName
+            }}</mat-option>
           }
         </mat-select>
       </mat-form-field>
@@ -17,40 +28,155 @@
   </header>
 
   @if (loading()) {
-    <llp-empty-state icon="hourglass_top" title="Loading today's plan&hellip;" />
+    <div
+      class="study-today__skeleton"
+      role="status"
+      aria-label="Loading today's study plan"
+    >
+      <span class="llp-skeleton"></span>
+      <span class="llp-skeleton"></span>
+      <span class="llp-skeleton"></span>
+    </div>
+  } @else if (loadError()) {
+    <llp-empty-state
+      icon="cloud_off"
+      title="We couldn't load today's plan"
+      message="Check your connection and try again."
+    >
+      <button
+        mat-flat-button
+        type="button"
+        (click)="onLanguageChange(languageStore.selectedLanguageId()!)"
+      >
+        Try again
+      </button>
+    </llp-empty-state>
   } @else if (!today()) {
-    <llp-empty-state icon="translate" title="No language selected" message="Add a language to start studying." />
+    <llp-empty-state
+      icon="translate"
+      title="No language selected"
+      message="Add a language to start studying."
+    />
   } @else {
-    <section class="study-today__summary">
-      <div>
-        <span class="study-today__summary-label">New words</span>
-        <span class="study-today__summary-value">{{ today()!.newWordsStudiedToday }} / {{ today()!.newWordsGoal }}</span>
-        <mat-progress-bar mode="determinate" [value]="(today()!.newWordsStudiedToday / today()!.newWordsGoal) * 100"></mat-progress-bar>
+    <section class="study-today__level" aria-labelledby="level-progress-title">
+      <div class="study-today__section-heading">
+        <h2 id="level-progress-title">Level progress</h2>
+        <strong>{{ today()!.levelProgress.percentage }}%</strong>
       </div>
-      <div>
-        <span class="study-today__summary-label">Reviews</span>
-        <span class="study-today__summary-value">{{ today()!.reviewsCompletedToday }} / {{ today()!.reviewsGoal }}</span>
-        <mat-progress-bar mode="determinate" [value]="(today()!.reviewsCompletedToday / today()!.reviewsGoal) * 100"></mat-progress-bar>
-      </div>
-      <div>
-        <span class="study-today__summary-label">Estimated time</span>
-        <span class="study-today__summary-value">{{ today()!.estimatedMinutesRemaining }} min</span>
-      </div>
+      <mat-progress-bar
+        mode="determinate"
+        [value]="today()!.levelProgress.percentage"
+        [attr.aria-label]="
+          'Level progress ' + today()!.levelProgress.percentage + '%'
+        "
+      ></mat-progress-bar>
+      <dl class="study-today__level-metrics">
+        <div>
+          <dt>Words available</dt>
+          <dd>{{ today()!.levelProgress.wordsAvailable }}</dd>
+        </div>
+        <div>
+          <dt>Words started</dt>
+          <dd>{{ today()!.levelProgress.wordsStarted }}</dd>
+        </div>
+        <div>
+          <dt>In progress</dt>
+          <dd>{{ today()!.levelProgress.wordsInProgress }}</dd>
+        </div>
+        <div>
+          <dt>Mastered</dt>
+          <dd>{{ today()!.levelProgress.wordsMastered }}</dd>
+        </div>
+      </dl>
     </section>
 
-    @if (today()!.dueWords.length > 0) {
-      <section class="study-today__due">
-        <h2>Words due for review</h2>
-        <mat-chip-set>
-          @for (word of today()!.dueWords; track word.wordId) {
-            <mat-chip (click)="startStudying(word.wordId)">{{ word.word }}</mat-chip>
-          }
-        </mat-chip-set>
-      </section>
-    }
+    <section class="study-today__summary" aria-labelledby="today-summary-title">
+      <h2 id="today-summary-title">Today</h2>
+      <dl>
+        <div>
+          <dt>New words</dt>
+          <dd>
+            {{ today()!.newWordsStudiedToday }} / {{ today()!.newWordsGoal }}
+          </dd>
+        </div>
+        <div>
+          <dt>Reviews</dt>
+          <dd>
+            {{ today()!.reviewsCompletedToday }} / {{ today()!.reviewsGoal }}
+          </dd>
+        </div>
+        <div>
+          <dt>Words studied</dt>
+          <dd>{{ today()!.wordsStudiedToday }}</dd>
+        </div>
+        <div>
+          <dt>Words learned</dt>
+          <dd>{{ today()!.wordsLearnedToday }}</dd>
+        </div>
+        <div>
+          <dt>Words advanced</dt>
+          <dd>{{ today()!.wordsAdvancedToday }}</dd>
+        </div>
+        <div>
+          <dt>Words mastered</dt>
+          <dd>{{ today()!.wordsMasteredToday }}</dd>
+        </div>
+        <div>
+          <dt>Pending review</dt>
+          <dd>{{ today()!.wordsDueCount }}</dd>
+        </div>
+        <div>
+          <dt>Estimated time</dt>
+          <dd>{{ today()!.estimatedMinutesRemaining }} min</dd>
+        </div>
+      </dl>
+    </section>
 
-    <button mat-flat-button color="primary" class="study-today__cta" (click)="startStudying()">
-      Continue studying
-    </button>
+    <section class="study-today__scheduled" aria-labelledby="scheduled-title">
+      <div class="study-today__section-heading">
+        <div>
+          <h2 id="scheduled-title">Scheduled words</h2>
+          <p>
+            Only {{ today()!.currentCefrLevel }} words ready for practice are
+            shown.
+          </p>
+        </div>
+        @if (today()!.scheduledWords.length > 0) {
+          <button mat-flat-button type="button" (click)="startStudying()">
+            Continue studying
+          </button>
+        }
+      </div>
+
+      @if (today()!.scheduledWords.length > 0) {
+        <ul>
+          @for (word of today()!.scheduledWords; track word.wordId) {
+            <li>
+              <div>
+                <strong>{{ word.word }}</strong>
+                <span>{{ word.partOfSpeech }} · {{ word.learningStatus }}</span>
+              </div>
+              <span class="study-today__type">
+                {{ word.scheduleType === 'new' ? 'New word' : 'Review' }}
+              </span>
+              <button
+                mat-button
+                type="button"
+                [attr.aria-label]="'Practice ' + word.word"
+                (click)="startStudying(word.wordId)"
+              >
+                Practice
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <llp-empty-state
+          icon="task_alt"
+          title="You're all caught up"
+          message="There are no question-ready words scheduled for this level right now."
+        />
+      }
+    </section>
   }
 </div>

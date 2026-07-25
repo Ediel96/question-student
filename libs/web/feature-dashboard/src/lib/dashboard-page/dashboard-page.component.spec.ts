@@ -6,6 +6,7 @@ import {
   GoalsApiService,
   ProgressApiService,
   SelectedLanguageStore,
+  StudyApiService,
 } from '@language-learning-platform/web-data-access';
 import { DashboardPageComponent } from './dashboard-page.component';
 
@@ -13,6 +14,7 @@ describe('DashboardPageComponent', () => {
   let fixture: ComponentFixture<DashboardPageComponent>;
   let progressApi: { dashboard: jest.Mock; timeline: jest.Mock };
   let goalsApi: { findMany: jest.Mock };
+  let studyApi: { today: jest.Mock };
   let languageStore: SelectedLanguageStore;
 
   const dashboardSummary = {
@@ -32,6 +34,29 @@ describe('DashboardPageComponent', () => {
     currentStudyStreak: 4,
     longestStudyStreak: 12,
   };
+  const studyToday = {
+    languageId: 2,
+    languageName: 'English',
+    currentCefrLevel: 'A1',
+    levelProgress: {
+      wordsAvailable: 600,
+      wordsStarted: 360,
+      wordsInProgress: 190,
+      wordsMastered: 170,
+      percentage: 60,
+    },
+    newWordsGoal: 10,
+    newWordsStudiedToday: 7,
+    reviewsGoal: 20,
+    reviewsCompletedToday: 12,
+    wordsDueCount: 8,
+    wordsStudiedToday: 12,
+    wordsLearnedToday: 5,
+    wordsAdvancedToday: 5,
+    wordsMasteredToday: 2,
+    estimatedMinutesRemaining: 8,
+    scheduledWords: [],
+  };
 
   beforeEach(async () => {
     progressApi = {
@@ -39,6 +64,7 @@ describe('DashboardPageComponent', () => {
       timeline: jest.fn().mockResolvedValue([]),
     };
     goalsApi = { findMany: jest.fn().mockResolvedValue([]) };
+    studyApi = { today: jest.fn().mockResolvedValue(studyToday) };
 
     await TestBed.configureTestingModule({
       imports: [DashboardPageComponent],
@@ -47,6 +73,7 @@ describe('DashboardPageComponent', () => {
         provideRouter([]),
         { provide: ProgressApiService, useValue: progressApi },
         { provide: GoalsApiService, useValue: goalsApi },
+        { provide: StudyApiService, useValue: studyApi },
       ],
     }).compileComponents();
 
@@ -79,6 +106,7 @@ describe('DashboardPageComponent', () => {
 
   it('fetches and exposes the dashboard summary for the selected language', () => {
     expect(progressApi.dashboard).toHaveBeenCalledWith(2);
+    expect(studyApi.today).toHaveBeenCalledWith(2);
     expect(fixture.componentInstance['dashboard']()).toEqual(dashboardSummary);
   });
 
@@ -87,6 +115,8 @@ describe('DashboardPageComponent', () => {
     expect(text).toContain('4'); // words started
     expect(text).toContain('100%'); // accuracy
     expect(text).toContain('Student 01');
+    expect(text).toContain('Study Today · English A1');
+    expect(text).toContain('600');
   });
 
   it('is not stuck in the loading state once data resolves', () => {

@@ -81,7 +81,19 @@ describe('auth + study end-to-end flow', () => {
     );
     expect(res.status).toBe(200);
     expect(res.data.languageId).toBe(englishLanguageId);
+    expect(res.data.languageName).toBe('English');
+    expect(res.data.currentCefrLevel).toBe('A1');
     expect(res.data.newWordsGoal).toBe(15);
+    expect(res.data.levelProgress).toEqual(
+      expect.objectContaining({
+        wordsAvailable: expect.any(Number),
+        wordsStarted: expect.any(Number),
+        wordsInProgress: expect.any(Number),
+        wordsMastered: expect.any(Number),
+        percentage: expect.any(Number),
+      }),
+    );
+    expect(Array.isArray(res.data.scheduledWords)).toBe(true);
   });
 
   it('5. answers an A1 exercise and creates a ReviewAttempt', async () => {

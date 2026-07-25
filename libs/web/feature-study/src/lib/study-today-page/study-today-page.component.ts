@@ -1,7 +1,12 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
@@ -17,7 +22,6 @@ import { EmptyStateComponent } from '@language-learning-platform/web-ui';
   standalone: true,
   imports: [
     MatButtonModule,
-    MatChipsModule,
     MatFormFieldModule,
     MatProgressBarModule,
     MatSelectModule,
@@ -33,6 +37,7 @@ export class StudyTodayPageComponent implements OnInit {
   protected readonly languageStore = inject(SelectedLanguageStore);
 
   protected readonly loading = signal(true);
+  protected readonly loadError = signal(false);
   protected readonly today = signal<StudyToday | null>(null);
 
   async ngOnInit(): Promise<void> {
@@ -60,9 +65,11 @@ export class StudyTodayPageComponent implements OnInit {
       return;
     }
     this.loading.set(true);
+    this.loadError.set(false);
     try {
       this.today.set(await this.studyApi.today(languageId));
     } catch {
+      this.loadError.set(true);
       this.today.set(null);
     } finally {
       this.loading.set(false);

@@ -6,18 +6,32 @@ const BASE = '/api/v1';
 
 export interface StudyToday {
   languageId: number;
+  languageName: string;
+  currentCefrLevel: string;
+  levelProgress: {
+    wordsAvailable: number;
+    wordsStarted: number;
+    wordsInProgress: number;
+    wordsMastered: number;
+    percentage: number;
+  };
   newWordsGoal: number;
   newWordsStudiedToday: number;
   reviewsGoal: number;
   reviewsCompletedToday: number;
   wordsDueCount: number;
+  wordsStudiedToday: number;
+  wordsLearnedToday: number;
+  wordsAdvancedToday: number;
+  wordsMasteredToday: number;
   estimatedMinutesRemaining: number;
-  dueWords: Array<{
+  scheduledWords: Array<{
     wordId: number;
     word: string;
     partOfSpeech: string;
     learningStatus: string;
     nextReviewAt: string | null;
+    scheduleType: 'new' | 'review';
   }>;
 }
 

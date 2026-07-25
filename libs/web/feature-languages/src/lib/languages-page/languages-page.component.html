@@ -6,11 +6,18 @@
       <mat-label>Add a language</mat-label>
       <mat-select [(ngModel)]="selectedNewLanguageId">
         @for (language of availableToAdd(); track language.id) {
-          <mat-option [value]="language.id">{{ language.languageName }} ({{ language.nativeName }})</mat-option>
+          <mat-option [value]="language.id"
+            >{{ language.languageName }} ({{ language.nativeName }})</mat-option
+          >
         }
       </mat-select>
     </mat-form-field>
-    <button mat-flat-button color="primary" [disabled]="!selectedNewLanguageId()" (click)="addLanguage()">
+    <button
+      mat-flat-button
+      color="primary"
+      [disabled]="!selectedNewLanguageId()"
+      (click)="addLanguage()"
+    >
       <mat-icon>add</mat-icon>
       Add
     </button>
@@ -19,7 +26,11 @@
   @if (loading()) {
     <llp-empty-state icon="hourglass_top" title="Loading languages&hellip;" />
   } @else if (languageStore.profiles().length === 0) {
-    <llp-empty-state icon="translate" title="No languages yet" message="Add a language above to start studying." />
+    <llp-empty-state
+      icon="translate"
+      title="No languages yet"
+      message="Add a language above to start studying."
+    />
   } @else {
     <ul class="languages-page__list">
       @for (profile of languageStore.profiles(); track profile.languageId) {
@@ -28,29 +39,29 @@
             <mat-card-content>
               <div class="languages-page__card-header">
                 <h2>{{ profile.language.languageName }}</h2>
-                <button mat-icon-button aria-label="Remove language" (click)="removeLanguage(profile)">
+                <button
+                  mat-icon-button
+                  aria-label="Remove language"
+                  (click)="removeLanguage(profile)"
+                >
                   <mat-icon>delete</mat-icon>
                 </button>
               </div>
 
               <div class="languages-page__fields">
-                <mat-form-field appearance="outline">
-                  <mat-label>Current level</mat-label>
-                  <mat-select
-                    [value]="profile.currentCefrLevel"
-                    (selectionChange)="updateProfile(profile, { currentCefrLevel: $event.value })"
-                  >
-                    @for (level of cefrLevels; track level) {
-                      <mat-option [value]="level">{{ level }}</mat-option>
-                    }
-                  </mat-select>
-                </mat-form-field>
+                <div class="languages-page__current-level">
+                  <span>Current level</span>
+                  <strong>{{ profile.currentCefrLevel }}</strong>
+                  <small>Assigned from your learning progress</small>
+                </div>
 
                 <mat-form-field appearance="outline">
                   <mat-label>Target level</mat-label>
                   <mat-select
                     [value]="profile.targetCefrLevel"
-                    (selectionChange)="updateProfile(profile, { targetCefrLevel: $event.value })"
+                    (selectionChange)="
+                      updateProfile(profile, { targetCefrLevel: $event.value })
+                    "
                   >
                     @for (level of targetCefrLevels; track level) {
                       <mat-option [value]="level">{{ level }}</mat-option>
@@ -64,7 +75,11 @@
                     matInput
                     type="number"
                     [value]="profile.dailyNewWordLimit"
-                    (change)="updateProfile(profile, { dailyNewWordLimit: +$any($event.target).value })"
+                    (change)="
+                      updateProfile(profile, {
+                        dailyNewWordLimit: +$any($event.target).value,
+                      })
+                    "
                   />
                 </mat-form-field>
 
@@ -74,14 +89,19 @@
                     matInput
                     type="number"
                     [value]="profile.dailyReviewLimit"
-                    (change)="updateProfile(profile, { dailyReviewLimit: +$any($event.target).value })"
+                    (change)="
+                      updateProfile(profile, {
+                        dailyReviewLimit: +$any($event.target).value,
+                      })
+                    "
                   />
                 </mat-form-field>
               </div>
 
               <p class="languages-page__meta">
                 Streak: {{ profile.currentStudyStreak }} days &middot;
-                {{ (profile.totalStudyMinutes / 60) | number: '1.0-1' }} hours studied
+                {{ profile.totalStudyMinutes / 60 | number: '1.0-1' }} hours
+                studied
               </p>
             </mat-card-content>
           </mat-card>

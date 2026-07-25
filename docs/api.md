@@ -59,13 +59,13 @@ up to date, generated from the same decorators as this file summarizes):
 
 ## Languages (`/languages`, `/users/me/languages`)
 
-| Method | Path                              | Public? | Notes                                                                                             |
-| ------ | --------------------------------- | ------- | ------------------------------------------------------------------------------------------------- |
-| GET    | `/languages`                      | yes     | All active languages                                                                              |
-| GET    | `/users/me/languages`             | no      | Current user's studied languages + profile settings                                               |
-| POST   | `/users/me/languages`             | no      | `{ languageId, targetCefrLevel?, dailyNewWordLimit?, dailyReviewLimit? }`                         |
-| PATCH  | `/users/me/languages/:languageId` | no      | Update target level, daily limits, or active flag. The current CEFR level cannot be changed here. |
-| DELETE | `/users/me/languages/:languageId` | no      | Removes the profile (hard delete)                                                                 |
+| Method | Path                              | Public? | Notes                                                                                                               |
+| ------ | --------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/languages`                      | yes     | All active languages                                                                                                |
+| GET    | `/users/me/languages`             | no      | Current user's studied languages + profile settings                                                                 |
+| POST   | `/users/me/languages`             | no      | `{ languageId, targetCefrLevel?, dailyNewWordLimit?, dailyReviewLimit? }`; the initial current level is always `A1` |
+| PATCH  | `/users/me/languages/:languageId` | no      | Update target level, daily limits, or active flag. The current CEFR level cannot be changed here.                   |
+| DELETE | `/users/me/languages/:languageId` | no      | Removes the profile (hard delete)                                                                                   |
 
 ## Words (`/words`) and categories (`/categories`)
 
@@ -130,21 +130,21 @@ the active question belongs to that word.
 
 | Method | Path                                        | Notes                                                                                                                                                                                       |
 | ------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/study/today?languageId=`                  | Today's new/review goals, progress so far, due words                                                                                                                                        |
-| GET    | `/study/next-question?languageId=&wordId=?` | Next due/new word's question. `wordId` bypasses the due-priority queue to practice one specific word (used by the Word Detail "Practice" button)                                            |
+| GET    | `/study/today?languageId=`                  | Exact current-CEFR plan: level totals/progress, today's learned/advanced/mastered counts, pending reviews, and question-ready scheduled words                                               |
+| GET    | `/study/next-question?languageId=&wordId=?` | Next due/new question from the exact current CEFR level. `wordId` may target any accessible level and bypasses the automatic queue (used by the Word Detail "Practice" button)              |
 | POST   | `/study/sessions`                           | `{ languageId }` — starts a `StudySession`                                                                                                                                                  |
 | PATCH  | `/study/sessions/:id/finish`                | Marks it ended                                                                                                                                                                              |
 | POST   | `/reviews`                                  | `{ wordId, questionId?, studySessionId?, userAnswer, recallLevel (0-5), responseTimeSeconds? }` — returns result, correct answer, and explanation after evaluation; see architecture doc §5 |
 
 ## Progress (`/progress`)
 
-| Method | Path                                        | Mirrors (original SQL)                   |
-| ------ | ------------------------------------------- | ---------------------------------------- |
-| GET    | `/progress/dashboard?languageId=`           | `v_user_language_dashboard`              |
-| GET    | `/progress/timeline?languageId=`            | `v_learning_timeline`                    |
-| GET    | `/progress/status-distribution?languageId=` | (new, derived from `user_word_progress`) |
-| GET    | `/progress/exercise-accuracy?languageId=`   | (new, derived from `review_attempts`)    |
-| GET    | `/progress/words/:wordId/history`           | `v_word_learning_history`                |
+| Method | Path                                        | Mirrors (original SQL)                                   |
+| ------ | ------------------------------------------- | -------------------------------------------------------- |
+| GET    | `/progress/dashboard?languageId=`           | Summary scoped to the student's exact current CEFR level |
+| GET    | `/progress/timeline?languageId=`            | `v_learning_timeline`                                    |
+| GET    | `/progress/status-distribution?languageId=` | (new, derived from `user_word_progress`)                 |
+| GET    | `/progress/exercise-accuracy?languageId=`   | (new, derived from `review_attempts`)                    |
+| GET    | `/progress/words/:wordId/history`           | `v_word_learning_history`                                |
 
 ## Goals (`/goals`)
 

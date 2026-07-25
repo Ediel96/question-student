@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -13,7 +20,7 @@ import {
   SelectedLanguageStore,
   type UserLanguageProfile,
 } from '@language-learning-platform/web-data-access';
-import { CEFR_LEVELS, TARGET_CEFR_LEVELS } from '@language-learning-platform/shared-constants';
+import { TARGET_CEFR_LEVELS } from '@language-learning-platform/shared-constants';
 import { EmptyStateComponent } from '@language-learning-platform/web-ui';
 
 @Component({
@@ -38,15 +45,18 @@ export class LanguagesPageComponent implements OnInit {
   private readonly languagesApi = inject(LanguagesApiService);
   protected readonly languageStore = inject(SelectedLanguageStore);
 
-  protected readonly cefrLevels = CEFR_LEVELS;
   protected readonly targetCefrLevels = TARGET_CEFR_LEVELS;
   protected readonly loading = signal(true);
   protected readonly allLanguages = signal<Language[]>([]);
   protected readonly selectedNewLanguageId = signal<number | null>(null);
 
   protected readonly availableToAdd = computed(() => {
-    const studiedIds = new Set(this.languageStore.profiles().map((p) => p.languageId));
-    return this.allLanguages().filter((language) => !studiedIds.has(language.id));
+    const studiedIds = new Set(
+      this.languageStore.profiles().map((p) => p.languageId),
+    );
+    return this.allLanguages().filter(
+      (language) => !studiedIds.has(language.id),
+    );
   });
 
   async ngOnInit(): Promise<void> {
@@ -69,9 +79,11 @@ export class LanguagesPageComponent implements OnInit {
     await this.languageStore.reload();
   }
 
-  async updateProfile(profile: UserLanguageProfile, patch: Partial<UserLanguageProfile>): Promise<void> {
+  async updateProfile(
+    profile: UserLanguageProfile,
+    patch: Partial<UserLanguageProfile>,
+  ): Promise<void> {
     await this.languagesApi.update(profile.languageId, {
-      currentCefrLevel: patch.currentCefrLevel,
       targetCefrLevel: patch.targetCefrLevel ?? undefined,
       dailyNewWordLimit: patch.dailyNewWordLimit,
       dailyReviewLimit: patch.dailyReviewLimit,

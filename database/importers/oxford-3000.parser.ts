@@ -39,6 +39,8 @@ const PART_OF_SPEECH_MAP: ReadonlyArray<readonly [RegExp, string]> = [
 
 function normalizeLine(line: string): string {
   return line
+    .replace(/^\uFEFF/u, '')
+    .normalize('NFC')
     .replace(/© Oxford University Press.*$/u, '')
     .replace(/\u00a0/g, ' ')
     .replace(/\s+/g, ' ')

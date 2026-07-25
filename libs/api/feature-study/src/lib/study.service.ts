@@ -8,6 +8,12 @@ function startOfUtcDay(date: Date): Date {
   );
 }
 
+function startOfNextUtcDay(date: Date): Date {
+  const nextDay = startOfUtcDay(date);
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+  return nextDay;
+}
+
 @Injectable()
 export class StudyService {
   constructor(private readonly prisma: PrismaService) {}
@@ -37,6 +43,7 @@ export class StudyService {
   async today(userId: number, languageId: number) {
     const profile = await this.prisma.userLanguageProfile.findUnique({
       where: { userId_languageId: { userId, languageId } },
+      include: { language: true },
     });
     if (!profile) {
       throw new NotFoundException({
@@ -45,62 +52,216 @@ export class StudyService {
       });
     }
 
-    const today = startOfUtcDay(new Date());
-    const stat = await this.prisma.dailyLearningStat.findUnique({
-      where: {
-        userId_languageId_progressDate: {
+    const currentLevel = accessibleTargetCefrLevels(
+      profile.currentCefrLevel,
+    ).at(-1);
+    if (!currentLevel) {
+      return this.emptyTodayPlan(
+        languageId,
+        profile.language.languageName,
+        profile.currentCefrLevel,
+        profile.dailyNewWordLimit,
+        profile.dailyReviewLimit,
+      );
+    }
+
+    const now = new Date();
+    const today = startOfUtcDay(now);
+    const tomorrow = startOfNextUtcDay(now);
+    const wordScope = { languageId, cefrLevel: currentLevel };
+
+    const [
+      availableWords,
+      statusCounts,
+      attemptsToday,
+      wordsDueCount,
+      dueWords,
+    ] = await Promise.all([
+      this.prisma.word.count({ where: wordScope }),
+      this.prisma.userWordProgress.groupBy({
+        by: ['learningStatus'],
+        where: { userId, word: wordScope },
+        _count: { _all: true },
+      }),
+      this.prisma.reviewAttempt.findMany({
+        where: {
           userId,
-          languageId,
-          progressDate: today,
+          reviewedAt: { gte: today, lt: tomorrow },
+          word: wordScope,
         },
-      },
-    });
-
-    const dueWords = await this.prisma.userWordProgress.findMany({
-      where: {
-        userId,
-        word: {
-          languageId,
-          cefrLevel: {
-            in: accessibleTargetCefrLevels(profile.currentCefrLevel),
+        select: {
+          wordId: true,
+          statusBefore: true,
+          statusAfter: true,
+        },
+        orderBy: { reviewedAt: 'asc' },
+      }),
+      this.prisma.userWordProgress.count({
+        where: {
+          userId,
+          word: wordScope,
+          OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: now } }],
+        },
+      }),
+      this.prisma.userWordProgress.findMany({
+        where: {
+          userId,
+          word: {
+            ...wordScope,
+            questions: { some: { isActive: true } },
           },
+          OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: now } }],
         },
-        OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: new Date() } }],
-      },
-      include: { word: true },
-      orderBy: { nextReviewAt: 'asc' },
-      take: 20,
-    });
+        include: { word: true },
+        orderBy: { nextReviewAt: 'asc' },
+        take: profile.dailyReviewLimit,
+      }),
+    ]);
 
-    const newWordsStudiedToday = stat?.newWordsStudied ?? 0;
-    const reviewsCompletedToday = stat?.wordsReviewed ?? 0;
+    const studiedWordIds = new Set(
+      attemptsToday.map((attempt) => attempt.wordId),
+    );
+    const newWordIds = new Set(
+      attemptsToday
+        .filter((attempt) => attempt.statusBefore === 'new')
+        .map((attempt) => attempt.wordId),
+    );
+    const learnedWordIds = new Set(
+      attemptsToday
+        .filter(
+          (attempt) =>
+            attempt.statusBefore === 'new' &&
+            attempt.statusAfter !== 'new' &&
+            attempt.statusAfter !== 'not_recognized',
+        )
+        .map((attempt) => attempt.wordId),
+    );
+    const advancedWordIds = new Set(
+      attemptsToday
+        .filter(
+          (attempt) =>
+            attempt.statusBefore !== null &&
+            attempt.statusBefore !== attempt.statusAfter,
+        )
+        .map((attempt) => attempt.wordId),
+    );
+    const masteredTodayIds = new Set(
+      attemptsToday
+        .filter(
+          (attempt) =>
+            attempt.statusAfter === 'mastered' &&
+            attempt.statusBefore !== 'mastered',
+        )
+        .map((attempt) => attempt.wordId),
+    );
+    const newWordsStudiedToday = newWordIds.size;
+    const reviewsCompletedToday = attemptsToday.length;
     const newWordsRemaining = Math.max(
       profile.dailyNewWordLimit - newWordsStudiedToday,
       0,
     );
     const reviewsRemaining = Math.max(
       profile.dailyReviewLimit - reviewsCompletedToday,
-      dueWords.length > 0 ? 1 : 0,
+      0,
     );
-    const estimatedMinutes = Math.ceil(
-      (newWordsRemaining + Math.min(reviewsRemaining, dueWords.length)) * 0.75,
-    );
-
-    return {
-      languageId,
-      newWordsGoal: profile.dailyNewWordLimit,
-      newWordsStudiedToday,
-      reviewsGoal: profile.dailyReviewLimit,
-      reviewsCompletedToday,
-      wordsDueCount: dueWords.length,
-      estimatedMinutesRemaining: estimatedMinutes,
-      dueWords: dueWords.map((entry) => ({
+    const freshWords =
+      newWordsRemaining > 0
+        ? await this.prisma.word.findMany({
+            where: {
+              ...wordScope,
+              questions: { some: { isActive: true } },
+              progress: { none: { userId } },
+            },
+            orderBy: [{ frequencyRank: 'asc' }, { id: 'asc' }],
+            take: newWordsRemaining,
+          })
+        : [];
+    const scheduledReviewWords = dueWords.slice(0, reviewsRemaining);
+    const scheduledWords = [
+      ...scheduledReviewWords.map((entry) => ({
         wordId: entry.wordId,
         word: entry.word.word,
         partOfSpeech: entry.word.partOfSpeech,
         learningStatus: entry.learningStatus,
         nextReviewAt: entry.nextReviewAt,
+        scheduleType: 'review' as const,
       })),
+      ...freshWords.map((word) => ({
+        wordId: word.id,
+        word: word.word,
+        partOfSpeech: word.partOfSpeech,
+        learningStatus: 'new',
+        nextReviewAt: null,
+        scheduleType: 'new' as const,
+      })),
+    ];
+    const estimatedMinutes = Math.ceil(scheduledWords.length * 0.75);
+    const countByStatus = new Map(
+      statusCounts.map((row) => [row.learningStatus, row._count._all]),
+    );
+    const wordsStarted = statusCounts.reduce(
+      (total, row) => total + row._count._all,
+      0,
+    );
+    const wordsMastered = countByStatus.get('mastered') ?? 0;
+
+    return {
+      languageId,
+      languageName: profile.language.languageName,
+      currentCefrLevel: currentLevel,
+      levelProgress: {
+        wordsAvailable: availableWords,
+        wordsStarted,
+        wordsInProgress: Math.max(wordsStarted - wordsMastered, 0),
+        wordsMastered,
+        percentage:
+          availableWords === 0
+            ? 0
+            : Math.round((wordsStarted / availableWords) * 1000) / 10,
+      },
+      newWordsGoal: profile.dailyNewWordLimit,
+      newWordsStudiedToday,
+      reviewsGoal: profile.dailyReviewLimit,
+      reviewsCompletedToday,
+      wordsDueCount,
+      wordsStudiedToday: studiedWordIds.size,
+      wordsLearnedToday: learnedWordIds.size,
+      wordsAdvancedToday: advancedWordIds.size,
+      wordsMasteredToday: masteredTodayIds.size,
+      estimatedMinutesRemaining: estimatedMinutes,
+      scheduledWords,
+    };
+  }
+
+  private emptyTodayPlan(
+    languageId: number,
+    languageName: string,
+    currentCefrLevel: string,
+    newWordsGoal: number,
+    reviewsGoal: number,
+  ) {
+    return {
+      languageId,
+      languageName,
+      currentCefrLevel,
+      levelProgress: {
+        wordsAvailable: 0,
+        wordsStarted: 0,
+        wordsInProgress: 0,
+        wordsMastered: 0,
+        percentage: 0,
+      },
+      newWordsGoal,
+      newWordsStudiedToday: 0,
+      reviewsGoal,
+      reviewsCompletedToday: 0,
+      wordsDueCount: 0,
+      wordsStudiedToday: 0,
+      wordsLearnedToday: 0,
+      wordsAdvancedToday: 0,
+      wordsMasteredToday: 0,
+      estimatedMinutesRemaining: 0,
+      scheduledWords: [],
     };
   }
 
@@ -120,6 +281,9 @@ export class StudyService {
         message: 'You are not studying this language.',
       });
     }
+    const currentLevel = accessibleTargetCefrLevels(
+      profile.currentCefrLevel,
+    ).at(-1);
 
     if (wordId) {
       const accessibleWord = await this.prisma.word.findFirst({
@@ -141,14 +305,15 @@ export class StudyService {
       return this.questionForWord([wordId]);
     }
 
+    if (!currentLevel) return null;
+
     const dueProgressRows = await this.prisma.userWordProgress.findMany({
       where: {
         userId,
         word: {
           languageId,
-          cefrLevel: {
-            in: accessibleTargetCefrLevels(profile.currentCefrLevel),
-          },
+          cefrLevel: currentLevel,
+          questions: { some: { isActive: true } },
         },
         OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: new Date() } }],
       },
@@ -160,16 +325,18 @@ export class StudyService {
 
     if (candidateWordIds.length === 0) {
       const today = startOfUtcDay(new Date());
-      const stat = await this.prisma.dailyLearningStat.findUnique({
+      const tomorrow = startOfNextUtcDay(today);
+      const newWordsStudied = await this.prisma.reviewAttempt.findMany({
         where: {
-          userId_languageId_progressDate: {
-            userId,
-            languageId,
-            progressDate: today,
-          },
+          userId,
+          reviewedAt: { gte: today, lt: tomorrow },
+          statusBefore: 'new',
+          word: { languageId, cefrLevel: currentLevel },
         },
+        distinct: ['wordId'],
+        select: { wordId: true },
       });
-      const newWordsStudiedToday = stat?.newWordsStudied ?? 0;
+      const newWordsStudiedToday = newWordsStudied.length;
       if (newWordsStudiedToday >= profile.dailyNewWordLimit) {
         return null;
       }
@@ -177,9 +344,8 @@ export class StudyService {
       const freshWords = await this.prisma.word.findMany({
         where: {
           languageId,
-          cefrLevel: {
-            in: accessibleTargetCefrLevels(profile.currentCefrLevel),
-          },
+          cefrLevel: currentLevel,
+          questions: { some: { isActive: true } },
           progress: { none: { userId } },
         },
         orderBy: [{ frequencyRank: 'asc' }, { id: 'asc' }],
