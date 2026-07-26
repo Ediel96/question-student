@@ -58,10 +58,20 @@
       @case ('answering') {
         @if (question(); as q) {
           <section class="exercise__card" aria-labelledby="question-title">
-            <p class="exercise__eyebrow">Choose the best answer</p>
-            <h1 id="question-title">{{ q.questionText }}</h1>
+            <p class="exercise__eyebrow">
+              {{ q.promptText ? q.questionText : 'Choose the best answer' }}
+            </p>
+            <h1 id="question-title">{{ q.promptText ?? q.questionText }}</h1>
+            @if (q.promptText && q.cefrLevel) {
+              <p class="exercise__metadata">
+                {{ partOfSpeechLabel(q.partOfSpeech) }} · {{ q.cefrLevel }}
+              </p>
+            }
 
             @if (q.options.length > 0) {
+              <p class="exercise__instruction">
+                Selecciona la respuesta correcta:
+              </p>
               <div
                 class="exercise__options"
                 role="group"
@@ -76,17 +86,38 @@
                     mat-stroked-button
                     type="button"
                     (click)="selectOption(option.text)"
+                    [class.exercise__option--selected]="
+                      selectedOption() === option.text
+                    "
+                    [attr.aria-pressed]="selectedOption() === option.text"
                   >
                     <span class="exercise__shortcut" aria-hidden="true">{{
                       index + 1
                     }}</span>
                     {{ option.text }}
+                    @if (selectedOption() === option.text) {
+                      <mat-icon
+                        class="exercise__selected-icon"
+                        aria-hidden="true"
+                        >check_circle</mat-icon
+                      >
+                    }
                   </button>
                 }
               </div>
+              <button
+                class="exercise__check"
+                mat-flat-button
+                type="button"
+                [disabled]="!selectedOption()"
+                (click)="confirmSelectedOption()"
+              >
+                Comprobar respuesta
+              </button>
               <p class="exercise__keyboard-hint">
                 <mat-icon aria-hidden="true">keyboard</mat-icon>
-                Use keys 1–{{ q.options.length }} to answer
+                Usa las teclas 1–{{ q.options.length }} para seleccionar y
+                Enter para continuar
               </p>
             } @else {
               <form class="exercise__typed" (ngSubmit)="submitTypedAnswer()">

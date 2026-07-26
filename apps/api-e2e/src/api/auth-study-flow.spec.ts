@@ -17,6 +17,7 @@ describe('auth + study end-to-end flow', () => {
   let refreshCookie: string;
   let englishLanguageId: number;
   let practicedWordId: number;
+  let personalizedGoalId: number;
 
   it('1. registers a new user', async () => {
     const res = await axios.post('/api/v1/auth/register', {
@@ -124,6 +125,87 @@ describe('auth + study end-to-end flow', () => {
     expect(reviewRes.status).toBe(201);
     expect(reviewRes.data.result).toBe('correct');
     expect(reviewRes.data.statusAfter).not.toBe('new');
+  });
+
+  it('returns an A1 translation as multiple choice without exposing the correct flag', async () => {
+    const wordsRes = await axios.get(
+      `/api/v1/words?languageId=${englishLanguageId}&search=actress&page=1&pageSize=20`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    const actress = wordsRes.data.data.find(
+      (word: { word: string }) => word.word === 'actress',
+    );
+    expect(actress).toBeDefined();
+
+    const questionRes = await axios.get(
+      `/api/v1/study/next-question?languageId=${englishLanguageId}&wordId=${actress.id}`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+
+    expect(questionRes.data).toMatchObject({
+      word: 'actress',
+      questionText: 'Traduce al inglés',
+      promptText: 'actriz',
+      partOfSpeech: 'noun',
+      cefrLevel: 'A1',
+    });
+    expect(questionRes.data.options).toHaveLength(4);
+    expect(
+      questionRes.data.options.map((option: { text: string }) => option.text),
+    ).toEqual(expect.arrayContaining(['actress', 'actor', 'singer', 'teacher']));
+    for (const option of questionRes.data.options) {
+      expect(option).not.toHaveProperty('isCorrect');
+    }
+  });
+
+  it('creates a personalized goal and generates its practice list', async () => {
+    const config = {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    };
+    const catalog = await axios.get(
+      `/api/v1/goals/catalog?languageId=${englishLanguageId}&search=hello&page=1&pageSize=20`,
+      config,
+    );
+    expect(catalog.data.cefrLevel).toBe('A1');
+    const selectedWord = catalog.data.words.find(
+      (word: { word: string }) => word.word === 'hello',
+    );
+    expect(selectedWord).toBeDefined();
+    const selectedQuestion = selectedWord.questions[0];
+
+    const goal = await axios.post(
+      '/api/v1/goals',
+      {
+        languageId: englishLanguageId,
+        goalName: 'E2E personalized A1 goal',
+        targetWordCount: 1,
+        wordIds: [selectedWord.id],
+        exerciseTypeIds: [selectedQuestion.exerciseType.id],
+        questionIds: [selectedQuestion.id],
+        startDate: '2026-07-25',
+        targetDate: '2026-12-31',
+        dailyNewWordTarget: 1,
+        dailyReviewTarget: 5,
+        studyFrequency: 'weekdays',
+      },
+      config,
+    );
+    expect(goal.status).toBe(201);
+    expect(goal.data.cefrLevel).toBe('A1');
+    expect(goal.data.words).toHaveLength(1);
+    personalizedGoalId = goal.data.id;
+
+    const session = await axios.post(
+      '/api/v1/study/sessions',
+      { languageId: englishLanguageId, goalId: personalizedGoalId },
+      config,
+    );
+    const question = await axios.get(
+      `/api/v1/study/next-question?languageId=${englishLanguageId}&goalId=${personalizedGoalId}&sessionId=${session.data.id}`,
+      config,
+    );
+    expect(question.data.word).toBe('hello');
+    expect(question.data.questionId).toBe(selectedQuestion.id);
   });
 
   it('rejects every STUDENT vocabulary mutation with 403', async () => {

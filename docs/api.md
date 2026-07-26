@@ -131,7 +131,7 @@ the active question belongs to that word.
 | Method | Path                                        | Notes                                                                                                                                                                                       |
 | ------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/study/today?languageId=`                  | Exact current-CEFR plan: level totals/progress, today's learned/advanced/mastered counts, pending reviews, and question-ready scheduled words                                               |
-| GET    | `/study/next-question?languageId=&wordId=?` | Next due/new question from the exact current CEFR level. `wordId` may target any accessible level and bypasses the automatic queue (used by the Word Detail "Practice" button)              |
+| GET    | `/study/next-question?languageId=&wordId=?` | Next due/new question from the exact current CEFR level. `wordId` may target any accessible level and bypasses the automatic queue. A1/A2 translation questions return `promptText`, `partOfSpeech`, `cefrLevel`, and four answer options without exposing which one is correct |
 | POST   | `/study/sessions`                           | `{ languageId }` — starts a `StudySession`                                                                                                                                                  |
 | PATCH  | `/study/sessions/:id/finish`                | Marks it ended                                                                                                                                                                              |
 | POST   | `/reviews`                                  | `{ wordId, questionId?, studySessionId?, userAnswer, recallLevel (0-5), responseTimeSeconds? }` — returns result, correct answer, and explanation after evaluation; see architecture doc §5 |
@@ -148,9 +148,19 @@ the active question belongs to that word.
 
 ## Goals (`/goals`)
 
-Standard CRUD, scoped to the current user. `PATCH /goals/:id` accepts a
-`status` field (`planned/active/paused/completed/cancelled`) — that's how
-pause/reactivate/complete are implemented (no separate action endpoints).
+| Method | Path                                                 | Notes                                                                                                                                      |
+| ------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/goals?languageId=`                                 | Goals owned by the current user, including selected words, exercise types, and questions                                                   |
+| GET    | `/goals/catalog?languageId=&search=&page=&pageSize=` | Question-ready words and exercise types from the student's exact current CEFR level                                                        |
+| POST   | `/goals`                                             | Creates a personalized goal. Requires `wordIds` plus at least one `exerciseTypeId` or `questionId`, schedule, targets, and study frequency |
+| GET    | `/goals/:id`                                         | Goal detail scoped to the owner                                                                                                            |
+| PATCH  | `/goals/:id`                                         | Updates goal metadata/status (`planned/active/paused/completed/cancelled`)                                                                 |
+| DELETE | `/goals/:id`                                         | Deletes the goal and its selection relations                                                                                               |
+
+`POST /study/sessions` accepts optional `goalId`. For goal practice,
+`GET /study/next-question` accepts `goalId` and `sessionId`; it returns only
+selected questions or selected exercise types for the goal's words and skips
+questions already answered during that session.
 
 ## Health
 

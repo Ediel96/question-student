@@ -1,73 +1,286 @@
 <div class="goals-page">
   <header class="goals-page__header">
-    <h1>Goals</h1>
-    <button mat-flat-button color="primary" (click)="showForm.set(!showForm())">
+    <div>
+      <p>Personal study plans</p>
+      <h1>Goals</h1>
+    </div>
+    <button mat-flat-button type="button" (click)="openWizard()">
       <mat-icon>add</mat-icon>
       New goal
     </button>
   </header>
 
   @if (showForm()) {
-    <form class="goals-page__form" [formGroup]="form" (ngSubmit)="createGoal()">
+    <section class="goals-page__wizard" aria-labelledby="goal-wizard-title">
+      <div class="goals-page__wizard-heading">
+        <div>
+          <span>Create a personalized plan</span>
+          <h2 id="goal-wizard-title">Goal assistant</h2>
+        </div>
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Close goal assistant"
+          (click)="showForm.set(false)"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+
       @if (formError()) {
         <div class="goals-page__error" role="alert">{{ formError() }}</div>
       }
-      <mat-form-field appearance="outline">
-        <mat-label>Language</mat-label>
-        <mat-select formControlName="languageId">
-          @for (profile of languageStore.profiles(); track profile.languageId) {
-            <mat-option [value]="profile.languageId">{{ profile.language.languageName }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Goal name</mat-label>
-        <input matInput formControlName="goalName" />
-      </mat-form-field>
+    <mat-vertical-stepper linear>
+        <mat-step [stepControl]="form.controls.languageId">
+          <ng-template matStepLabel>Language and current level</ng-template>
+          <div class="goals-page__step">
+            <mat-form-field appearance="outline">
+              <mat-label>Language</mat-label>
+              <mat-select
+                [formControl]="form.controls.languageId"
+                (selectionChange)="onLanguageChange($event.value)"
+              >
+                @for (
+                  profile of languageStore.profiles();
+                  track profile.languageId
+                ) {
+                  <mat-option [value]="profile.languageId">{{
+                    profile.language.languageName
+                  }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            @if (catalog(); as available) {
+              <p class="goals-page__level">
+                <mat-icon aria-hidden="true">school</mat-icon>
+                Current level: <strong>{{ available.cefrLevel }}</strong> ·
+                {{ available.meta.total }} question-ready words
+              </p>
+            }
+            <button mat-button matStepperNext type="button">
+              Choose words
+            </button>
+          </div>
+        </mat-step>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Target word count</mat-label>
-        <input matInput type="number" formControlName="targetWordCount" />
-      </mat-form-field>
+        <mat-step>
+          <ng-template matStepLabel>Words to learn</ng-template>
+          <div class="goals-page__step">
+            <form class="goals-page__search" (ngSubmit)="applySearch()">
+              <mat-form-field appearance="outline">
+                <mat-label>Search words</mat-label>
+                <input
+                  matInput
+                  [value]="search()"
+                  (input)="search.set($any($event.target).value)"
+                />
+              </mat-form-field>
+              <button mat-stroked-button type="submit">Search</button>
+            </form>
+            <p class="goals-page__selection-count">
+              {{ selectedWordIds().size }} words selected
+            </p>
+            @if (catalogLoading()) {
+              <div
+                class="goals-page__skeleton"
+                role="status"
+                aria-label="Loading available words"
+              >
+                <span class="llp-skeleton"></span
+                ><span class="llp-skeleton"></span>
+              </div>
+            } @else if (catalog(); as available) {
+              <div class="goals-page__word-grid">
+                @for (word of available.words; track word.id) {
+                  <mat-checkbox
+                    [checked]="selectedWordIds().has(word.id)"
+                    (change)="toggleWord(word.id, $event.checked)"
+                  >
+                    <strong>{{ word.word }}</strong>
+                    <small
+                      >{{ word.partOfSpeech }} ·
+                      {{ word.questions.length }} questions</small
+                    >
+                  </mat-checkbox>
+                }
+              </div>
+            }
+            <div class="goals-page__step-actions">
+              <button mat-button matStepperPrevious type="button">Back</button>
+              <button
+                mat-button
+                matStepperNext
+                type="button"
+                [disabled]="selectedWordIds().size === 0"
+              >
+                Choose exercises
+              </button>
+            </div>
+          </div>
+        </mat-step>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Start date</mat-label>
-        <input matInput [matDatepicker]="startPicker" formControlName="startDate" />
-        <mat-datepicker-toggle matSuffix [for]="startPicker"></mat-datepicker-toggle>
-        <mat-datepicker #startPicker></mat-datepicker>
-      </mat-form-field>
+        <mat-step>
+          <ng-template matStepLabel>Exercises and questions</ng-template>
+          <div class="goals-page__step">
+            <h3>Exercise types</h3>
+            <div class="goals-page__option-grid">
+              @for (type of catalog()?.exerciseTypes ?? []; track type.id) {
+                <mat-checkbox
+                  [checked]="selectedExerciseTypeIds().has(type.id)"
+                  (change)="toggleExerciseType(type.id, $event.checked)"
+                >
+                  <strong>{{ type.exerciseName }}</strong>
+                  @if (type.description) {
+                    <small>{{ type.description }}</small>
+                  }
+                </mat-checkbox>
+              }
+            </div>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Target date</mat-label>
-        <input matInput [matDatepicker]="targetPicker" formControlName="targetDate" />
-        <mat-datepicker-toggle matSuffix [for]="targetPicker"></mat-datepicker-toggle>
-        <mat-datepicker #targetPicker></mat-datepicker>
-      </mat-form-field>
+            <h3>Specific questions <span>(optional)</span></h3>
+            <div class="goals-page__question-list">
+              @for (question of selectedQuestions(); track question.id) {
+                <mat-checkbox
+                  [checked]="selectedQuestionIds().has(question.id)"
+                  (change)="toggleQuestion(question.id, $event.checked)"
+                >
+                  <strong>{{ question.word.word }}</strong>
+                  <small
+                    >{{ question.exerciseType.exerciseName }} ·
+                    {{ question.questionText }}</small
+                  >
+                </mat-checkbox>
+              } @empty {
+                <p>Select words to see their questions.</p>
+              }
+            </div>
+            <div class="goals-page__step-actions">
+              <button mat-button matStepperPrevious type="button">Back</button>
+              <button
+                mat-button
+                matStepperNext
+                type="button"
+                [disabled]="
+                  selectedExerciseTypeIds().size === 0 &&
+                  selectedQuestionIds().size === 0
+                "
+              >
+                Configure goal
+              </button>
+            </div>
+          </div>
+        </mat-step>
 
-      <mat-form-field appearance="outline">
-        <mat-label>New words per day</mat-label>
-        <input matInput type="number" formControlName="dailyNewWordTarget" />
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>Reviews per day</mat-label>
-        <input matInput type="number" formControlName="dailyReviewTarget" />
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="goals-page__notes">
-        <mat-label>Notes</mat-label>
-        <textarea matInput formControlName="notes" rows="2"></textarea>
-      </mat-form-field>
-
-      <button mat-flat-button color="primary" type="submit">Create goal</button>
-    </form>
+        <mat-step [stepControl]="form">
+          <ng-template matStepLabel>Schedule and target</ng-template>
+          <form
+            class="goals-page__form"
+            [formGroup]="form"
+            (ngSubmit)="createGoal()"
+          >
+            <mat-form-field appearance="outline">
+              <mat-label>Goal name</mat-label>
+              <input matInput formControlName="goalName" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Words to learn</mat-label>
+              <input
+                matInput
+                type="number"
+                formControlName="targetWordCount"
+                [max]="selectedWordIds().size"
+              />
+              <mat-hint>Maximum {{ selectedWordIds().size }}</mat-hint>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Target date</mat-label>
+              <input
+                matInput
+                [matDatepicker]="targetPicker"
+                formControlName="targetDate"
+              />
+              <mat-datepicker-toggle
+                matSuffix
+                [for]="targetPicker"
+              ></mat-datepicker-toggle>
+              <mat-datepicker #targetPicker></mat-datepicker>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Study frequency</mat-label>
+              <mat-select formControlName="studyFrequency">
+                <mat-option value="daily">Every day</mat-option>
+                <mat-option value="weekdays">Weekdays</mat-option>
+                <mat-option value="three_times_week"
+                  >Three times a week</mat-option
+                >
+                <mat-option value="weekly">Once a week</mat-option>
+                <mat-option value="custom">Custom days</mat-option>
+              </mat-select>
+            </mat-form-field>
+            @if (form.controls.studyFrequency.value === 'custom') {
+              <fieldset class="goals-page__days">
+                <legend>Study days</legend>
+                @for (
+                  day of [
+                    { id: 1, label: 'Mon' },
+                    { id: 2, label: 'Tue' },
+                    { id: 3, label: 'Wed' },
+                    { id: 4, label: 'Thu' },
+                    { id: 5, label: 'Fri' },
+                    { id: 6, label: 'Sat' },
+                    { id: 0, label: 'Sun' },
+                  ];
+                  track day.id
+                ) {
+                  <mat-checkbox
+                    [checked]="form.controls.studyDays.value.includes(day.id)"
+                    (change)="toggleStudyDay(day.id, $event.checked)"
+                    >{{ day.label }}</mat-checkbox
+                  >
+                }
+              </fieldset>
+            }
+            <mat-form-field appearance="outline">
+              <mat-label>New words per day</mat-label>
+              <input
+                matInput
+                type="number"
+                formControlName="dailyNewWordTarget"
+              />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Reviews per day</mat-label>
+              <input
+                matInput
+                type="number"
+                formControlName="dailyReviewTarget"
+              />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="goals-page__notes">
+              <mat-label>Notes</mat-label>
+              <textarea matInput formControlName="notes" rows="2"></textarea>
+            </mat-form-field>
+            <div class="goals-page__step-actions">
+              <button mat-button matStepperPrevious type="button">Back</button>
+              <button mat-flat-button type="submit">Create goal</button>
+            </div>
+          </form>
+        </mat-step>
+    </mat-vertical-stepper>
+    </section>
   }
 
   @if (loading()) {
-    <llp-empty-state icon="hourglass_top" title="Loading goals&hellip;" />
+    <div class="goals-page__skeleton" role="status" aria-label="Loading goals">
+      <span class="llp-skeleton"></span><span class="llp-skeleton"></span>
+    </div>
   } @else if (goals().length === 0) {
-    <llp-empty-state icon="flag" title="No goals yet" message="Create a goal to track your vocabulary target." />
+    <llp-empty-state
+      icon="flag"
+      title="No goals yet"
+      message="Create a personalized vocabulary plan."
+    />
   } @else {
     <ul class="goals-page__list">
       @for (goal of goals(); track goal.id) {
@@ -75,27 +288,72 @@
           <mat-card>
             <mat-card-content>
               <div class="goals-page__card-header">
-                <h2>{{ goal.goalName }}</h2>
-                <span class="goals-page__status" [attr.data-status]="goal.status">{{ goal.status }}</span>
+                <div>
+                  <span
+                    >{{ goal.language.languageName }} {{ goal.cefrLevel }}</span
+                  >
+                  <h2>{{ goal.goalName }}</h2>
+                </div>
+                <span
+                  class="goals-page__status"
+                  [attr.data-status]="goal.status"
+                >
+                  <mat-icon aria-hidden="true">{{
+                    goal.status === 'active' ? 'play_circle' : 'flag'
+                  }}</mat-icon>
+                  {{ goal.status }}
+                </span>
               </div>
+              <dl class="goals-page__card-metrics">
+                <div>
+                  <dt>Words</dt>
+                  <dd>{{ goal.words.length }} selected</dd>
+                </div>
+                <div>
+                  <dt>Target</dt>
+                  <dd>{{ goal.targetWordCount }}</dd>
+                </div>
+                <div>
+                  <dt>Practice</dt>
+                  <dd>
+                    {{ goal.exerciseTypes.length }} types ·
+                    {{ goal.questions.length }} questions
+                  </dd>
+                </div>
+                <div>
+                  <dt>Schedule</dt>
+                  <dd>{{ goal.studyFrequency }}</dd>
+                </div>
+              </dl>
               <p class="goals-page__meta">
-                {{ goal.language.languageName }} &middot; {{ goal.targetWordCount }} words &middot;
-                {{ goal.dailyNewWordTarget }} new/day &middot; {{ goal.dailyReviewTarget }} reviews/day
+                {{ daysRemaining(goal) }} days remaining
               </p>
-              <p class="goals-page__meta">{{ daysRemaining(goal) }} days remaining</p>
-              @if (goal.notes) {
-                <p class="goals-page__notes-text">{{ goal.notes }}</p>
-              }
               <div class="goals-page__actions">
+                <button mat-flat-button type="button" (click)="practise(goal)">
+                  Practice goal
+                </button>
                 @if (goal.status === 'active') {
-                  <button mat-button (click)="setStatus(goal, 'paused')">Pause</button>
-                  <button mat-button (click)="setStatus(goal, 'completed')">Mark complete</button>
-                } @else if (goal.status === 'paused') {
-                  <button mat-button (click)="setStatus(goal, 'active')">Reactivate</button>
-                } @else if (goal.status === 'planned') {
-                  <button mat-button (click)="setStatus(goal, 'active')">Activate</button>
+                  <button
+                    mat-button
+                    type="button"
+                    (click)="setStatus(goal, 'paused')"
+                  >
+                    Pause
+                  </button>
+                } @else if (
+                  goal.status === 'paused' || goal.status === 'planned'
+                ) {
+                  <button
+                    mat-button
+                    type="button"
+                    (click)="setStatus(goal, 'active')"
+                  >
+                    Activate
+                  </button>
                 }
-                <button mat-button color="warn" (click)="remove(goal)">Delete</button>
+                <button mat-button type="button" (click)="remove(goal)">
+                  Delete
+                </button>
               </div>
             </mat-card-content>
           </mat-card>

@@ -84,6 +84,22 @@
   text-transform: uppercase;
 }
 
+.exercise__metadata,
+.exercise__instruction {
+  margin: 0;
+}
+
+.exercise__metadata {
+  color: var(--llp-color-text-muted);
+  font-weight: 650;
+}
+
+.exercise__instruction {
+  color: var(--llp-color-text);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
 .exercise__options {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -94,6 +110,20 @@
     justify-content: flex-start;
     font-size: 1rem;
   }
+}
+
+.exercise__option--selected {
+  border-color: var(--llp-color-primary);
+  color: var(--llp-color-primary);
+  background: var(--llp-color-primary-soft);
+}
+
+.exercise__selected-icon {
+  margin-left: auto;
+}
+
+.exercise__check {
+  align-self: flex-start;
 }
 
 .exercise__shortcut {

@@ -24,6 +24,9 @@ describe('ExercisePlayerPageComponent', () => {
     word: 'cross',
     exerciseCode: 'fill_in_the_blank',
     questionText: 'Look both ways before you ___ the road.',
+    promptText: null,
+    partOfSpeech: 'verb',
+    cefrLevel: 'A1',
     audioUrl: null,
     options: [
       { id: 1, text: 'cross' },
@@ -74,20 +77,30 @@ describe('ExercisePlayerPageComponent', () => {
   });
 
   it('starts a study session and loads the first question', () => {
-    expect(studyApi.startSession).toHaveBeenCalledWith(2);
-    expect(studyApi.nextQuestion).toHaveBeenCalledWith(2, undefined);
+    expect(studyApi.startSession).toHaveBeenCalledWith(2, undefined);
+    expect(studyApi.nextQuestion).toHaveBeenCalledWith(
+      2,
+      undefined,
+      undefined,
+      42,
+    );
     expect(component['phase']()).toBe('answering');
     expect(component['question']()?.word).toBe('cross');
   });
 
-  it('selecting an option moves to the rating phase with the chosen answer recorded', () => {
+  it('keeps the question visible until the selected option is confirmed', () => {
     component.selectOption('cross');
-    expect(component['phase']()).toBe('rating');
+    expect(component['phase']()).toBe('answering');
+    expect(component['selectedOption']()).toBe('cross');
     expect(component['submittedAnswer']()).toBe('cross');
+
+    component.confirmSelectedOption();
+    expect(component['phase']()).toBe('rating');
   });
 
   it('rating submits the review with the answer and recall level, then shows the result', async () => {
     component.selectOption('cross');
+    component.confirmSelectedOption();
     await component.rate(4);
 
     expect(studyApi.recordReview).toHaveBeenCalledWith(

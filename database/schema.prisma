@@ -80,6 +80,14 @@ enum GoalStatus {
   cancelled
 }
 
+enum GoalStudyFrequency {
+  daily
+  weekdays
+  three_times_week
+  weekly
+  custom
+}
+
 enum ExampleType {
   simple
   daily
@@ -292,26 +300,70 @@ model UserLanguageProfile {
 }
 
 model LearningGoal {
-  id                 Int              @id @default(autoincrement())
-  userId             Int              @map("user_id")
-  languageId         Int              @map("language_id")
-  goalName           String           @map("goal_name") @db.VarChar(180)
-  targetWordCount    Int              @map("target_word_count") @db.UnsignedInt
-  startDate          DateTime         @map("start_date") @db.Date
-  targetDate         DateTime         @map("target_date") @db.Date
-  dailyNewWordTarget Int              @map("daily_new_word_target") @db.UnsignedSmallInt
-  dailyReviewTarget  Int              @default(30) @map("daily_review_target") @db.UnsignedSmallInt
-  targetCefrLevel    CefrTargetLevel? @map("target_cefr_level")
-  status             GoalStatus       @default(planned)
-  completedAt        DateTime?        @map("completed_at")
-  notes              String?          @db.Text
-  createdAt          DateTime         @default(now()) @map("created_at")
+  id                 Int                @id @default(autoincrement())
+  userId             Int                @map("user_id")
+  languageId         Int                @map("language_id")
+  goalName           String             @map("goal_name") @db.VarChar(180)
+  targetWordCount    Int                @map("target_word_count") @db.UnsignedInt
+  startDate          DateTime           @map("start_date") @db.Date
+  targetDate         DateTime           @map("target_date") @db.Date
+  dailyNewWordTarget Int                @map("daily_new_word_target") @db.UnsignedSmallInt
+  dailyReviewTarget  Int                @default(30) @map("daily_review_target") @db.UnsignedSmallInt
+  cefrLevel          CefrTargetLevel    @map("cefr_level")
+  studyFrequency     GoalStudyFrequency @default(daily) @map("study_frequency")
+  studyDays          Json?              @map("study_days")
+  targetCefrLevel    CefrTargetLevel?   @map("target_cefr_level")
+  status             GoalStatus         @default(planned)
+  completedAt        DateTime?          @map("completed_at")
+  notes              String?            @db.Text
+  createdAt          DateTime           @default(now()) @map("created_at")
 
-  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  language           Language            @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  user               User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  language           Language                   @relation(fields: [languageId], references: [id], onDelete: Cascade)
   dailyLearningStats DailyLearningStat[]
+  words              LearningGoalWord[]
+  exerciseTypes      LearningGoalExerciseType[]
+  questions          LearningGoalQuestion[]
+  studySessions      StudySession[]
 
   @@map("learning_goals")
+}
+
+model LearningGoalWord {
+  goalId       Int @map("goal_id")
+  wordId       Int @map("word_id")
+  displayOrder Int @default(0) @map("display_order") @db.UnsignedInt
+
+  goal LearningGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  word Word         @relation(fields: [wordId], references: [id], onDelete: Cascade)
+
+  @@id([goalId, wordId])
+  @@index([wordId], map: "idx_learning_goal_words_word")
+  @@map("learning_goal_words")
+}
+
+model LearningGoalExerciseType {
+  goalId         Int @map("goal_id")
+  exerciseTypeId Int @map("exercise_type_id")
+
+  goal         LearningGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  exerciseType ExerciseType @relation(fields: [exerciseTypeId], references: [id], onDelete: Cascade)
+
+  @@id([goalId, exerciseTypeId])
+  @@index([exerciseTypeId], map: "idx_learning_goal_exercise_types_type")
+  @@map("learning_goal_exercise_types")
+}
+
+model LearningGoalQuestion {
+  goalId     Int @map("goal_id")
+  questionId Int @map("question_id")
+
+  goal     LearningGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  question Question     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@id([goalId, questionId])
+  @@index([questionId], map: "idx_learning_goal_questions_question")
+  @@map("learning_goal_questions")
 }
 
 model Word {
@@ -338,6 +390,7 @@ model Word {
   progress       UserWordProgress[]
   reviewAttempts ReviewAttempt[]
   statusHistory  WordStatusHistory[]
+  goalSelections LearningGoalWord[]
 
   @@unique([languageId, word, partOfSpeech, senseLabel], map: "uq_language_word_pos_sense")
   @@index([languageId, cefrLevel], map: "idx_words_language_level")
@@ -414,7 +467,8 @@ model ExerciseType {
   requiresManualReview Boolean @default(false) @map("requires_manual_review")
   isActive             Boolean @default(true) @map("is_active")
 
-  questions Question[]
+  questions      Question[]
+  goalSelections LearningGoalExerciseType[]
 
   @@map("exercise_types")
 }
@@ -436,13 +490,14 @@ model Question {
   createdAt                DateTime                 @default(now()) @map("created_at")
   updatedAt                DateTime                 @default(now()) @updatedAt @map("updated_at")
 
-  word             Word                 @relation(fields: [wordId], references: [id], onDelete: Cascade)
-  exerciseType     ExerciseType         @relation(fields: [exerciseTypeId], references: [id], onDelete: Restrict)
-  questionLanguage Language?            @relation(fields: [questionLanguageId], references: [id], onDelete: SetNull)
-  createdBy        User?                @relation("QuestionCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  word             Word                   @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  exerciseType     ExerciseType           @relation(fields: [exerciseTypeId], references: [id], onDelete: Restrict)
+  questionLanguage Language?              @relation(fields: [questionLanguageId], references: [id], onDelete: SetNull)
+  createdBy        User?                  @relation("QuestionCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
   options          QuestionOption[]
   reviewAttempts   ReviewAttempt[]
   assignments      ExerciseAssignment[]
+  goalSelections   LearningGoalQuestion[]
 
   @@map("questions")
 }
@@ -598,6 +653,7 @@ model StudySession {
   id                 Int       @id @default(autoincrement())
   userId             Int       @map("user_id")
   languageId         Int       @map("language_id")
+  goalId             Int?      @map("goal_id")
   startedAt          DateTime  @map("started_at")
   endedAt            DateTime? @map("ended_at")
   newWordsCount      Int       @default(0) @map("new_words_count") @db.UnsignedSmallInt
@@ -608,8 +664,10 @@ model StudySession {
 
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   language       Language        @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  goal           LearningGoal?   @relation(fields: [goalId], references: [id], onDelete: SetNull)
   reviewAttempts ReviewAttempt[]
 
+  @@index([goalId], map: "idx_study_sessions_goal")
   @@map("study_sessions")
 }
 

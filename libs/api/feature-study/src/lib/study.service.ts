@@ -14,13 +14,54 @@ function startOfNextUtcDay(date: Date): Date {
   return nextDay;
 }
 
+interface ExerciseQuestion {
+  id: number;
+  wordId: number;
+  questionLanguageId: number | null;
+  questionText: string;
+  correctAnswer: string | null;
+  audioUrl: string | null;
+  options: Array<{ id: number; optionText: string }>;
+  word: {
+    id: number;
+    languageId: number;
+    word: string;
+    partOfSpeech: string;
+    cefrLevel: string | null;
+    language: { languageCode: string };
+    translations: Array<{
+      translationLanguageId: number;
+      meaning: string;
+      isPrimary: boolean;
+    }>;
+  };
+  exerciseType: { exerciseCode: string };
+}
+
 @Injectable()
 export class StudyService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async startSession(userId: number, languageId: number) {
+  async startSession(userId: number, languageId: number, goalId?: number) {
+    if (goalId) {
+      const goal = await this.prisma.learningGoal.findFirst({
+        where: {
+          id: goalId,
+          userId,
+          languageId,
+          status: { in: ['planned', 'active', 'paused'] },
+        },
+        select: { id: true },
+      });
+      if (!goal) {
+        throw new NotFoundException({
+          code: 'GOAL_NOT_AVAILABLE',
+          message: 'The selected goal is not available for this language.',
+        });
+      }
+    }
     return this.prisma.studySession.create({
-      data: { userId, languageId, startedAt: new Date() },
+      data: { userId, languageId, goalId, startedAt: new Date() },
     });
   }
 
@@ -271,7 +312,13 @@ export class StudyService {
    * already-mastered word), bypassing the due-priority queue used by the
    * automatic Study Today flow.
    */
-  async nextQuestion(userId: number, languageId: number, wordId?: number) {
+  async nextQuestion(
+    userId: number,
+    languageId: number,
+    wordId?: number,
+    goalId?: number,
+    sessionId?: number,
+  ) {
     const profile = await this.prisma.userLanguageProfile.findUnique({
       where: { userId_languageId: { userId, languageId } },
     });
@@ -306,6 +353,15 @@ export class StudyService {
     }
 
     if (!currentLevel) return null;
+    if (goalId) {
+      return this.questionForGoal(
+        userId,
+        languageId,
+        profile.currentCefrLevel,
+        goalId,
+        sessionId,
+      );
+    }
 
     const dueProgressRows = await this.prisma.userWordProgress.findMany({
       where: {
@@ -369,7 +425,7 @@ export class StudyService {
       orderBy: { wordId: 'asc' },
       include: {
         options: { orderBy: { displayOrder: 'asc' } },
-        word: true,
+        word: { include: { language: true, translations: true } },
         exerciseType: true,
       },
     });
@@ -378,17 +434,183 @@ export class StudyService {
       return null;
     }
 
+    return this.toExerciseQuestion(question);
+  }
+
+  private async questionForGoal(
+    userId: number,
+    languageId: number,
+    currentLevel: 'A0' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2',
+    goalId: number,
+    sessionId?: number,
+  ) {
+    const goal = await this.prisma.learningGoal.findFirst({
+      where: { id: goalId, userId, languageId },
+      select: {
+        id: true,
+        cefrLevel: true,
+        words: { select: { wordId: true } },
+        exerciseTypes: { select: { exerciseTypeId: true } },
+        questions: { select: { questionId: true } },
+      },
+    });
+    if (
+      !goal ||
+      !accessibleTargetCefrLevels(currentLevel).includes(goal.cefrLevel)
+    ) {
+      throw new NotFoundException({
+        code: 'GOAL_NOT_AVAILABLE_AT_LEVEL',
+        message: 'This goal is not available at the current CEFR level.',
+      });
+    }
+
+    const wordIds = goal.words.map((entry) => entry.wordId);
+    const exerciseTypeIds = goal.exerciseTypes.map(
+      (entry) => entry.exerciseTypeId,
+    );
+    const questionIds = goal.questions.map((entry) => entry.questionId);
+    const selectionFilters = [
+      ...(exerciseTypeIds.length
+        ? [{ exerciseTypeId: { in: exerciseTypeIds } }]
+        : []),
+      ...(questionIds.length ? [{ id: { in: questionIds } }] : []),
+    ];
+    if (wordIds.length === 0 || selectionFilters.length === 0) return null;
+
+    const question = await this.prisma.question.findFirst({
+      where: {
+        wordId: { in: wordIds },
+        isActive: true,
+        OR: selectionFilters,
+        ...(sessionId
+          ? {
+              reviewAttempts: {
+                none: { userId, studySessionId: sessionId },
+              },
+            }
+          : {}),
+      },
+      orderBy: [{ difficulty: 'asc' }, { id: 'asc' }],
+      include: {
+        options: { orderBy: { displayOrder: 'asc' } },
+        word: { include: { language: true, translations: true } },
+        exerciseType: true,
+      },
+    });
+    if (!question) return null;
+
+    return this.toExerciseQuestion(question);
+  }
+
+  private async toExerciseQuestion(question: ExerciseQuestion) {
+    const isBeginnerTranslation =
+      ['translation', 'native_to_target'].includes(
+        question.exerciseType.exerciseCode,
+      ) &&
+      (question.word.cefrLevel === 'A1' || question.word.cefrLevel === 'A2');
+    const promptText = isBeginnerTranslation
+      ? (question.word.translations.find(
+          (translation) =>
+            translation.translationLanguageId ===
+              question.questionLanguageId && translation.isPrimary,
+        )?.meaning ??
+        question.word.translations.find((translation) => translation.isPrimary)
+          ?.meaning ??
+        null)
+      : null;
+
+    const storedOptions = question.options.map((option) => ({
+      id: option.id,
+      text: option.optionText,
+    }));
+    const options = isBeginnerTranslation
+      ? await this.beginnerTranslationOptions(question, storedOptions)
+      : storedOptions;
+
     return {
       questionId: question.id,
       wordId: question.wordId,
       word: question.word.word,
       exerciseCode: question.exerciseType.exerciseCode,
-      questionText: question.questionText,
+      questionText:
+        isBeginnerTranslation && question.word.language.languageCode === 'en'
+          ? 'Traduce al inglés'
+          : question.questionText
+              .split('Â«')
+              .join('«')
+              .split('Â»')
+              .join('»'),
+      promptText,
+      partOfSpeech: question.word.partOfSpeech,
+      cefrLevel: question.word.cefrLevel,
       audioUrl: question.audioUrl,
-      options: question.options.map((option) => ({
-        id: option.id,
-        text: option.optionText,
-      })),
+      options,
     };
+  }
+
+  private async beginnerTranslationOptions(
+    question: ExerciseQuestion,
+    storedOptions: Array<{ id: number; text: string }>,
+  ) {
+    const uniqueOptions = new Map<string, { id: number; text: string }>();
+    for (const option of storedOptions) {
+      uniqueOptions.set(option.text.trim().toLocaleLowerCase(), option);
+    }
+
+    if (question.correctAnswer) {
+      uniqueOptions.set(question.correctAnswer.trim().toLocaleLowerCase(), {
+        id: -(question.id * 10 + 1),
+        text: question.correctAnswer,
+      });
+    }
+
+    if (uniqueOptions.size < 4) {
+      const candidates = await this.prisma.word.findMany({
+        where: {
+          id: { not: question.word.id },
+          languageId: question.word.languageId,
+          cefrLevel: question.word.cefrLevel as 'A1' | 'A2',
+          partOfSpeech: question.word.partOfSpeech,
+        },
+        orderBy: [{ frequencyRank: 'asc' }, { id: 'asc' }],
+        select: { id: true, word: true },
+        take: 20,
+      });
+      for (const candidate of candidates) {
+        const key = candidate.word.trim().toLocaleLowerCase();
+        if (!uniqueOptions.has(key)) {
+          uniqueOptions.set(key, { id: -candidate.id, text: candidate.word });
+        }
+        if (uniqueOptions.size === 4) break;
+      }
+
+      if (uniqueOptions.size < 4) {
+        const fallbackCandidates = await this.prisma.word.findMany({
+          where: {
+            id: { not: question.word.id },
+            languageId: question.word.languageId,
+            cefrLevel: question.word.cefrLevel as 'A1' | 'A2',
+          },
+          orderBy: [{ frequencyRank: 'asc' }, { id: 'asc' }],
+          select: { id: true, word: true },
+          take: 20,
+        });
+        for (const candidate of fallbackCandidates) {
+          const key = candidate.word.trim().toLocaleLowerCase();
+          if (!uniqueOptions.has(key)) {
+            uniqueOptions.set(key, {
+              id: -candidate.id,
+              text: candidate.word,
+            });
+          }
+          if (uniqueOptions.size === 4) break;
+        }
+      }
+    }
+
+    const values = [...uniqueOptions.values()].slice(0, 4);
+    if (values.length < 2) return [];
+    const offset = question.id % values.length;
+    return [...values.slice(offset), ...values.slice(0, offset)];
   }
 }

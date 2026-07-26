@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@language-learning-platform/api-auth';
 import type { AuthenticatedUser } from '@language-learning-platform/api-auth';
@@ -11,7 +22,10 @@ export class StudyController {
   constructor(private readonly studyService: StudyService) {}
 
   @Get('today')
-  async today(@CurrentUser() user: AuthenticatedUser, @Query('languageId', ParseIntPipe) languageId: number) {
+  async today(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('languageId', ParseIntPipe) languageId: number,
+  ) {
     return this.studyService.today(user.id, languageId);
   }
 
@@ -20,18 +34,32 @@ export class StudyController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('languageId', ParseIntPipe) languageId: number,
     @Query('wordId') wordId?: string,
+    @Query('goalId') goalId?: string,
+    @Query('sessionId') sessionId?: string,
   ) {
-    return this.studyService.nextQuestion(user.id, languageId, wordId ? Number(wordId) : undefined);
+    return this.studyService.nextQuestion(
+      user.id,
+      languageId,
+      wordId ? Number(wordId) : undefined,
+      goalId ? Number(goalId) : undefined,
+      sessionId ? Number(sessionId) : undefined,
+    );
   }
 
   @Post('sessions')
   @HttpCode(HttpStatus.CREATED)
-  async startSession(@CurrentUser() user: AuthenticatedUser, @Body() dto: StartSessionDto) {
-    return this.studyService.startSession(user.id, dto.languageId);
+  async startSession(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: StartSessionDto,
+  ) {
+    return this.studyService.startSession(user.id, dto.languageId, dto.goalId);
   }
 
   @Patch('sessions/:id/finish')
-  async finishSession(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number) {
+  async finishSession(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
     return this.studyService.finishSession(user.id, id);
   }
 }

@@ -89,3 +89,66 @@ describe('StudyService today plan', () => {
     );
   });
 });
+
+describe('StudyService beginner translation questions', () => {
+  it('returns a clean prompt and four answer choices for an A1 translation', async () => {
+    const prisma = {
+      userLanguageProfile: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ currentCefrLevel: 'A1' }),
+      },
+      word: {
+        findFirst: jest.fn().mockResolvedValue({ id: 18 }),
+        findMany: jest.fn().mockResolvedValue([
+          { id: 17, word: 'actor' },
+          { id: 19, word: 'singer' },
+          { id: 20, word: 'teacher' },
+        ]),
+      },
+      question: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 166,
+          wordId: 18,
+          questionLanguageId: 1,
+          questionText: 'Traduce al ingles: Â«actrizÂ» (noun)',
+          correctAnswer: 'actress',
+          audioUrl: null,
+          options: [],
+          word: {
+            id: 18,
+            languageId: 2,
+            word: 'actress',
+            partOfSpeech: 'noun',
+            cefrLevel: 'A1',
+            language: { languageCode: 'en' },
+            translations: [
+              {
+                translationLanguageId: 1,
+                meaning: 'actriz',
+                isPrimary: true,
+              },
+            ],
+          },
+          exerciseType: { exerciseCode: 'translation' },
+        }),
+      },
+    } as unknown as PrismaService;
+    const service = new StudyService(prisma);
+
+    const result = await service.nextQuestion(7, 2, 18);
+
+    expect(result).toMatchObject({
+      questionId: 166,
+      wordId: 18,
+      questionText: 'Traduce al inglés',
+      promptText: 'actriz',
+      partOfSpeech: 'noun',
+      cefrLevel: 'A1',
+    });
+    expect(result?.options.map((option) => option.text)).toEqual(
+      expect.arrayContaining(['actress', 'actor', 'singer', 'teacher']),
+    );
+    expect(result?.options).toHaveLength(4);
+  });
+});

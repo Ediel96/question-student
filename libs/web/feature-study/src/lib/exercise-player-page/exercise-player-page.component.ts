@@ -58,11 +58,12 @@ export class ExercisePlayerPageComponent implements OnInit {
   protected readonly typedAnswer = signal('');
   protected readonly selectedRecallLevel = signal<number | null>(null);
   protected readonly result = signal<RecordReviewResponse | null>(null);
-
+  protected readonly selectedOption = signal<string | null>(null);
   protected readonly submittedAnswer = signal('');
 
   private languageId!: number;
   private wordIdOverride: number | undefined;
+  private goalId: number | undefined;
   private sessionId: number | undefined;
   private questionShownAt = 0;
 
@@ -72,6 +73,9 @@ export class ExercisePlayerPageComponent implements OnInit {
     this.wordIdOverride = params.get('wordId')
       ? Number(params.get('wordId'))
       : undefined;
+    this.goalId = params.get('goalId')
+      ? Number(params.get('goalId'))
+      : undefined;
 
     if (!this.languageId) {
       this.phase.set('done');
@@ -79,7 +83,10 @@ export class ExercisePlayerPageComponent implements OnInit {
     }
 
     try {
-      const session = await this.studyApi.startSession(this.languageId);
+      const session = await this.studyApi.startSession(
+        this.languageId,
+        this.goalId,
+      );
       this.sessionId = session.id;
       await this.loadNextQuestion();
     } catch {
@@ -101,11 +108,21 @@ export class ExercisePlayerPageComponent implements OnInit {
     if (option) {
       event.preventDefault();
       this.selectOption(option.text);
+      return;
+    }
+    if (event.key === 'Enter' && this.selectedOption()) {
+      event.preventDefault();
+      this.confirmSelectedOption();
     }
   }
 
   selectOption(text: string): void {
+    this.selectedOption.set(text);
     this.submittedAnswer.set(text);
+  }
+
+  confirmSelectedOption(): void {
+    if (!this.selectedOption()) return;
     this.phase.set('rating');
   }
 
@@ -154,6 +171,7 @@ export class ExercisePlayerPageComponent implements OnInit {
   private async loadNextQuestion(): Promise<void> {
     this.phase.set('loading');
     this.typedAnswer.set('');
+    this.selectedOption.set(null);
     this.submittedAnswer.set('');
     this.selectedRecallLevel.set(null);
     this.result.set(null);
@@ -162,6 +180,8 @@ export class ExercisePlayerPageComponent implements OnInit {
       const next = await this.studyApi.nextQuestion(
         this.languageId,
         this.wordIdOverride,
+        this.goalId,
+        this.sessionId,
       );
       if (!next) {
         this.phase.set('done');
@@ -174,5 +194,21 @@ export class ExercisePlayerPageComponent implements OnInit {
     } catch {
       this.phase.set('error');
     }
+  }
+
+  protected partOfSpeechLabel(partOfSpeech: string): string {
+    const labels: Record<string, string> = {
+      adjective: 'Adjetivo',
+      adverb: 'Adverbio',
+      conjunction: 'Conjunción',
+      determiner: 'Determinante',
+      exclamation: 'Interjección',
+      noun: 'Sustantivo',
+      number: 'Número',
+      preposition: 'Preposición',
+      pronoun: 'Pronombre',
+      verb: 'Verbo',
+    };
+    return labels[partOfSpeech.toLocaleLowerCase()] ?? partOfSpeech;
   }
 }

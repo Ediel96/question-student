@@ -1,94 +1,256 @@
 .goals-page {
   display: flex;
   flex-direction: column;
-  gap: var(--llp-space-4);
+  gap: var(--llp-space-5);
 }
 
-.goals-page__header {
+.goals-page__header,
+.goals-page__wizard-heading,
+.goals-page__card-header,
+.goals-page__step-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--llp-space-3);
+}
 
-  h1 {
+.goals-page__header {
+  h1,
+  p {
     margin: 0;
   }
+
+  p,
+  .goals-page__wizard-heading span {
+    color: var(--llp-color-primary);
+    font-size: 0.75rem;
+    font-weight: 750;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+}
+
+.goals-page__wizard {
+  padding: var(--llp-space-5);
+  border: 1px solid var(--llp-color-border);
+  border-radius: var(--llp-radius-lg);
+  background: var(--llp-color-surface);
+}
+
+.goals-page__wizard-heading {
+  margin-bottom: var(--llp-space-4);
+
+  h2,
+  span {
+    margin: 0;
+  }
+}
+
+.goals-page__step {
+  display: grid;
+  gap: var(--llp-space-4);
+  padding: var(--llp-space-3) 0;
+}
+
+.goals-page__level {
+  display: flex;
+  align-items: center;
+  gap: var(--llp-space-2);
+  margin: 0;
+  color: var(--llp-color-text-muted);
+}
+
+.goals-page__search {
+  display: flex;
+  align-items: center;
+  gap: var(--llp-space-3);
+
+  mat-form-field {
+    flex: 1;
+  }
+}
+
+.goals-page__selection-count {
+  margin: 0;
+  color: var(--llp-color-primary);
+  font-weight: 700;
+}
+
+.goals-page__word-grid,
+.goals-page__option-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: var(--llp-space-2);
+  max-height: 360px;
+  overflow: auto;
+}
+
+.goals-page__word-grid mat-checkbox,
+.goals-page__option-grid mat-checkbox,
+.goals-page__question-list mat-checkbox {
+  padding: var(--llp-space-3);
+  border: 1px solid var(--llp-color-border);
+  border-radius: var(--llp-radius-md);
+
+  strong,
+  small {
+    display: block;
+  }
+
+  small {
+    margin-top: var(--llp-space-1);
+    color: var(--llp-color-text-muted);
+  }
+}
+
+.goals-page__step h3 {
+  margin: var(--llp-space-2) 0 0;
+  font-size: 1rem;
+
+  span {
+    color: var(--llp-color-text-muted);
+    font-weight: 400;
+  }
+}
+
+.goals-page__question-list {
+  display: grid;
+  gap: var(--llp-space-2);
+  max-height: 320px;
+  overflow: auto;
 }
 
 .goals-page__form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--llp-space-3);
-  padding: var(--llp-space-4);
-  background: var(--llp-color-surface);
-  border: 1px solid var(--llp-color-border);
-  border-radius: var(--llp-radius-md);
-  align-items: start;
 }
 
-.goals-page__notes {
+.goals-page__notes,
+.goals-page__days,
+.goals-page__form .goals-page__step-actions {
   grid-column: 1 / -1;
+}
+
+.goals-page__days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--llp-space-3);
+  padding: var(--llp-space-3);
+  border: 1px solid var(--llp-color-border);
+  border-radius: var(--llp-radius-md);
 }
 
 .goals-page__error {
-  grid-column: 1 / -1;
   padding: var(--llp-space-3);
+  border-left: 4px solid var(--llp-color-error);
   border-radius: var(--llp-radius-sm);
-  background: color-mix(in srgb, var(--llp-color-error) 12%, transparent);
-  color: var(--llp-color-error);
-  font-size: 0.9rem;
+  background: color-mix(in srgb, var(--llp-color-error) 10%, transparent);
+}
+
+.goals-page__skeleton {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--llp-space-4);
+
+  span {
+    height: 180px;
+  }
 }
 
 .goals-page__list {
-  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--llp-space-4);
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: var(--llp-space-4);
+  list-style: none;
 }
 
 .goals-page__card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--llp-space-2);
+  align-items: flex-start;
 
   h2 {
-    margin: 0;
-    font-size: 1.05rem;
+    margin: var(--llp-space-1) 0 0;
+    font-size: 1.15rem;
+  }
+
+  > div > span {
+    color: var(--llp-color-primary);
+    font-size: 0.78rem;
+    font-weight: 700;
   }
 }
 
 .goals-page__status {
-  font-size: 0.75rem;
-  text-transform: capitalize;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--llp-space-1);
   padding: var(--llp-space-1) var(--llp-space-2);
+  border: 1px solid var(--llp-color-border);
   border-radius: var(--llp-radius-sm);
-  background: var(--llp-color-surface-alt);
+  text-transform: capitalize;
 
-  &[data-status='active'] {
-    color: var(--llp-color-success);
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}
+
+.goals-page__card-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--llp-space-3);
+  margin: var(--llp-space-4) 0;
+
+  div {
+    padding: var(--llp-space-3);
+    border-radius: var(--llp-radius-md);
+    background: var(--llp-color-background);
   }
 
-  &[data-status='paused'] {
-    color: var(--llp-color-pending);
+  dt {
+    color: var(--llp-color-text-muted);
+    font-size: 0.75rem;
+  }
+
+  dd {
+    margin: var(--llp-space-1) 0 0;
+    font-weight: 700;
   }
 }
 
 .goals-page__meta {
-  margin: var(--llp-space-1) 0 0;
-  font-size: 0.85rem;
   color: var(--llp-color-text-muted);
 }
 
-.goals-page__notes-text {
-  margin: var(--llp-space-2) 0 0;
-  font-size: 0.9rem;
+.goals-page__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--llp-space-2);
 }
 
-.goals-page__actions {
-  margin-top: var(--llp-space-3);
-  display: flex;
-  gap: var(--llp-space-2);
-  flex-wrap: wrap;
+@media (max-width: 599px) {
+  .goals-page__header,
+  .goals-page__search {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .goals-page__wizard {
+    padding: var(--llp-space-3);
+  }
+
+  .goals-page__form,
+  .goals-page__skeleton {
+    grid-template-columns: 1fr;
+  }
+
+  .goals-page__notes,
+  .goals-page__days,
+  .goals-page__form .goals-page__step-actions {
+    grid-column: auto;
+  }
 }

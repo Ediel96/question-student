@@ -218,6 +218,11 @@ judgment call.
   `level_change_proposals`; only an administrator decision updates the
   profile. Requirements are configurable per language and transition in
   `cefr_level_requirements`.
+- **Personalized goals keep a CEFR snapshot** — `learning_goals.cefr_level`
+  records the student's current level when the goal is created. Goal words,
+  exercise types, and explicit questions use normalized join tables rather
+  than JSON so foreign keys prevent orphaned practice content. A
+  `study_session.goal_id` links every goal-driven practice run to its plan.
 - **`user_language_profiles.started_at` default** — the original SQL uses
   `DEFAULT (CURRENT_DATE)`. Prisma's `@default(now())` on a `@db.Date`
   column generates a `CURRENT_TIMESTAMP`-style default that MySQL rejects

@@ -46,6 +46,9 @@ export interface NextQuestion {
   word: string;
   exerciseCode: string;
   questionText: string;
+  promptText: string | null;
+  partOfSpeech: string;
+  cefrLevel: string | null;
   audioUrl: string | null;
   options: QuestionOption[];
 }
@@ -95,9 +98,13 @@ export class StudyApiService {
   async nextQuestion(
     languageId: number,
     wordId?: number,
+    goalId?: number,
+    sessionId?: number,
   ): Promise<NextQuestion | null> {
     const params: Record<string, string> = { languageId: String(languageId) };
     if (wordId) params['wordId'] = String(wordId);
+    if (goalId) params['goalId'] = String(goalId);
+    if (sessionId) params['sessionId'] = String(sessionId);
     return firstValueFrom(
       this.http.get<NextQuestion | null>(`${BASE}/study/next-question`, {
         params,
@@ -105,9 +112,15 @@ export class StudyApiService {
     );
   }
 
-  async startSession(languageId: number): Promise<StudySession> {
+  async startSession(
+    languageId: number,
+    goalId?: number,
+  ): Promise<StudySession> {
     return firstValueFrom(
-      this.http.post<StudySession>(`${BASE}/study/sessions`, { languageId }),
+      this.http.post<StudySession>(`${BASE}/study/sessions`, {
+        languageId,
+        goalId,
+      }),
     );
   }
 

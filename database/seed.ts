@@ -218,6 +218,9 @@ async function main(): Promise<void> {
   const fillInTheBlank = await prisma.exerciseType.findUniqueOrThrow({
     where: { exerciseCode: 'fill_in_the_blank' },
   });
+  const nativeToTarget = await prisma.exerciseType.findUniqueOrThrow({
+    where: { exerciseCode: 'native_to_target' },
+  });
 
   console.log('Seeding categories...');
   const categorySeeds = [
@@ -314,23 +317,32 @@ async function main(): Promise<void> {
       goalName: 'Learn 3,000 core English words',
     },
   });
-  if (!existingGoal) {
-    await prisma.learningGoal.create({
-      data: {
-        userId: user.id,
-        languageId: en.id,
-        goalName: 'Learn 3,000 core English words',
-        targetWordCount: 3000,
-        startDate: dateOnly(daysAgo(19)),
-        targetDate: dateOnly(daysAgo(-181)),
-        dailyNewWordTarget: 15,
-        dailyReviewTarget: 45,
-        targetCefrLevel: 'B2',
-        status: 'active',
-        notes: 'Study 15 new words and review 45 words every day.',
-      },
-    });
-  }
+  const learningGoal = existingGoal
+    ? await prisma.learningGoal.update({
+        where: { id: existingGoal.id },
+        data: {
+          cefrLevel: 'A1',
+          studyFrequency: 'daily',
+          targetWordCount: 1,
+        },
+      })
+    : await prisma.learningGoal.create({
+        data: {
+          userId: user.id,
+          languageId: en.id,
+          goalName: 'Learn 3,000 core English words',
+          targetWordCount: 1,
+          startDate: dateOnly(daysAgo(19)),
+          targetDate: dateOnly(daysAgo(-181)),
+          dailyNewWordTarget: 15,
+          dailyReviewTarget: 45,
+          cefrLevel: 'A1',
+          studyFrequency: 'daily',
+          targetCefrLevel: 'B2',
+          status: 'active',
+          notes: 'Study 15 new words and review 45 words every day.',
+        },
+      });
 
   const hello = await prisma.word.upsert({
     where: {
@@ -351,15 +363,16 @@ async function main(): Promise<void> {
       sourceName: 'Core vocabulary',
     },
   });
-  const helloQuestion = await prisma.question.findFirst({
+  const existingHelloQuestion = await prisma.question.findFirst({
     where: {
       wordId: hello.id,
       exerciseTypeId: fillInTheBlank.id,
       questionText: 'Type the English greeting “hello”.',
     },
   });
-  if (!helloQuestion) {
-    await prisma.question.create({
+  const helloQuestion =
+    existingHelloQuestion ??
+    (await prisma.question.create({
       data: {
         wordId: hello.id,
         exerciseTypeId: fillInTheBlank.id,
@@ -371,6 +384,137 @@ async function main(): Promise<void> {
         answerEvaluationStrategy: 'case_insensitive',
         difficulty: 1,
       },
+    }));
+  await prisma.learningGoalWord.upsert({
+    where: {
+      goalId_wordId: { goalId: learningGoal.id, wordId: hello.id },
+    },
+    update: {},
+    create: { goalId: learningGoal.id, wordId: hello.id },
+  });
+  await prisma.learningGoalExerciseType.upsert({
+    where: {
+      goalId_exerciseTypeId: {
+        goalId: learningGoal.id,
+        exerciseTypeId: fillInTheBlank.id,
+      },
+    },
+    update: {},
+    create: {
+      goalId: learningGoal.id,
+      exerciseTypeId: fillInTheBlank.id,
+    },
+  });
+  await prisma.learningGoalQuestion.upsert({
+    where: {
+      goalId_questionId: {
+        goalId: learningGoal.id,
+        questionId: helloQuestion.id,
+      },
+    },
+    update: {},
+    create: { goalId: learningGoal.id, questionId: helloQuestion.id },
+  });
+
+  const beginnerTranslationWords = [
+    { word: 'actress', meaning: 'actriz' },
+    { word: 'actor', meaning: 'actor' },
+    { word: 'singer', meaning: 'cantante' },
+    { word: 'teacher', meaning: 'profesor' },
+  ];
+  const seededTranslationWords: Array<{ id: number }> = [];
+  for (const entry of beginnerTranslationWords) {
+    const word = await prisma.word.upsert({
+      where: {
+        languageId_word_partOfSpeech_senseLabel: {
+          languageId: en.id,
+          word: entry.word,
+          partOfSpeech: 'noun',
+          senseLabel: '',
+        },
+      },
+      update: { cefrLevel: 'A1' },
+      create: {
+        languageId: en.id,
+        word: entry.word,
+        lemma: entry.word,
+        partOfSpeech: 'noun',
+        cefrLevel: 'A1',
+        sourceName: 'Core vocabulary',
+      },
+    });
+    const translation = await prisma.wordTranslation.findFirst({
+      where: {
+        wordId: word.id,
+        translationLanguageId: es.id,
+        isPrimary: true,
+      },
+    });
+    if (translation) {
+      await prisma.wordTranslation.update({
+        where: { id: translation.id },
+        data: { meaning: entry.meaning },
+      });
+    } else {
+      await prisma.wordTranslation.create({
+        data: {
+          wordId: word.id,
+          translationLanguageId: es.id,
+          meaning: entry.meaning,
+          isPrimary: true,
+        },
+      });
+    }
+    seededTranslationWords.push(word);
+  }
+
+  const actress = seededTranslationWords[0];
+  if (!actress) {
+    throw new Error('The beginner translation seed requires actress.');
+  }
+  const existingActressQuestion = await prisma.question.findFirst({
+    where: {
+      wordId: actress.id,
+      exerciseType: {
+        exerciseCode: { in: ['translation', 'native_to_target'] },
+      },
+    },
+  });
+  const actressQuestion = existingActressQuestion
+    ? await prisma.question.update({
+        where: { id: existingActressQuestion.id },
+        data: {
+          questionText: 'Traduce al inglés',
+          correctAnswer: 'actress',
+          acceptedAnswers: ['actress'],
+        },
+      })
+    : await prisma.question.create({
+        data: {
+          wordId: actress.id,
+          exerciseTypeId: nativeToTarget.id,
+          questionLanguageId: es.id,
+          questionText: 'Traduce al inglés',
+          correctAnswer: 'actress',
+          acceptedAnswers: ['actress'],
+          explanation: '“Actress” significa “actriz”.',
+          answerEvaluationStrategy: 'case_insensitive',
+          difficulty: 1,
+        },
+      });
+  const actressOptionCount = await prisma.questionOption.count({
+    where: { questionId: actressQuestion.id },
+  });
+  if (actressOptionCount === 0) {
+    await prisma.questionOption.createMany({
+      data: ['actress', 'actor', 'singer', 'teacher'].map(
+        (optionText, index) => ({
+          questionId: actressQuestion.id,
+          optionText,
+          isCorrect: optionText === 'actress',
+          displayOrder: index + 1,
+        }),
+      ),
     });
   }
 
