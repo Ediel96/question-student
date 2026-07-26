@@ -17,7 +17,7 @@ Deviations between the two, and why, are logged in
 | `class_groups`                   | Language/CEFR classes created by teachers or administrators                                                                                                                  |
 | `class_group_students`           | Many-to-many students in class groups                                                                                                                                        |
 | `class_group_teachers`           | Many-to-many teachers in class groups                                                                                                                                        |
-| `user_language_profiles`         | Per-user, per-language settings (CEFR levels, daily limits, streaks)                                                                                                         |
+| `user_language_profiles`         | Per-user, per-language settings (CEFR levels, recommended daily goals, streaks)                                                                                              |
 | `learning_goals`                 | User-defined vocabulary targets with a date range                                                                                                                            |
 | `words`                          | Vocabulary entries. Unique per `(language_id, word, part_of_speech, sense_label)` so the same spelling and grammatical category can retain distinct meanings and CEFR levels |
 | `word_translations`              | Translations of a word into any language, not just the user's native one                                                                                                     |

@@ -83,6 +83,7 @@ describe('ExercisePlayerPageComponent', () => {
       undefined,
       undefined,
       42,
+      'balanced',
     );
     expect(component['phase']()).toBe('answering');
     expect(component['question']()?.word).toBe('cross');

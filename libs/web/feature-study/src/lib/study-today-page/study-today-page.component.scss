@@ -91,6 +91,41 @@
   font-size: 1.1rem;
 }
 
+.study-today__goal-complete {
+  display: flex;
+  align-items: center;
+  gap: var(--llp-space-3);
+  margin-top: var(--llp-space-4);
+  padding: var(--llp-space-3) var(--llp-space-4);
+  border: 1px solid var(--llp-color-border);
+  border-radius: var(--llp-radius-md);
+  background: var(--llp-color-success-soft);
+
+  > span {
+    display: grid;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--llp-color-success);
+    background: var(--llp-color-surface);
+    font-weight: 800;
+  }
+
+  p {
+    margin: var(--llp-space-1) 0 0;
+    color: var(--llp-color-text-muted);
+  }
+}
+
+.study-today__continue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--llp-space-3);
+  margin-top: var(--llp-space-4);
+}
+
 .study-today__scheduled ul {
   list-style: none;
   margin: var(--llp-space-4) 0 0;
@@ -159,5 +194,10 @@
       grid-column: 1 / -1;
       padding-top: var(--llp-space-3);
     }
+  }
+
+  .study-today__continue-actions {
+    align-items: stretch;
+    flex-direction: column;
   }
 }

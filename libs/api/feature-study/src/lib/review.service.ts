@@ -320,9 +320,23 @@ export class ReviewService {
         statusAfter,
         nextReviewAt,
         correctAnswer: question?.correctAnswer ?? null,
-        explanation: question?.explanation ?? null,
+        explanation: question?.explanation
+          ? this.normalizeLegacyText(question.explanation)
+          : null,
       };
     });
+  }
+
+  private normalizeLegacyText(value: string): string {
+    return value
+      .split('Â«')
+      .join('«')
+      .split('Â»')
+      .join('»')
+      .split('Â¿')
+      .join('¿')
+      .split('Â¡')
+      .join('¡');
   }
 
   private computeStreakUpdate(

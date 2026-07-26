@@ -223,6 +223,11 @@ judgment call.
   exercise types, and explicit questions use normalized join tables rather
   than JSON so foreign keys prevent orphaned practice content. A
   `study_session.goal_id` links every goal-driven practice run to its plan.
+- **Daily study values are recommendations** — the legacy database names
+  `daily_new_word_limit` and `daily_review_limit` are retained for migration
+  compatibility, but neither value blocks question generation. An active
+  learning goal's daily targets take precedence for progress display, while
+  `balanced`, `new`, and `review` study modes let students continue freely.
 - **`user_language_profiles.started_at` default** — the original SQL uses
   `DEFAULT (CURRENT_DATE)`. Prisma's `@default(now())` on a `@db.Date`
   column generates a `CURRENT_TIMESTAMP`-style default that MySQL rejects

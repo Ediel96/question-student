@@ -114,6 +114,19 @@
   border-top: 1px solid var(--llp-color-border);
 }
 
+.dashboard__goal-complete {
+  display: flex;
+  align-items: center;
+  gap: var(--llp-space-2);
+  margin: 0;
+  color: var(--llp-color-text);
+  font-weight: 650;
+
+  mat-icon {
+    color: var(--llp-color-success);
+  }
+}
+
 .dashboard__today-metrics {
   flex: 1;
   grid-template-columns: repeat(3, minmax(110px, 1fr));

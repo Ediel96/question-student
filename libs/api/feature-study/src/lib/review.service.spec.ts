@@ -24,7 +24,7 @@ describe('ReviewService feedback', () => {
           correctAnswer: 'hello',
           acceptedAnswers: ['hello'],
           answerEvaluationStrategy: 'case_insensitive',
-          explanation: '“Hello” is a common greeting.',
+          explanation: 'La palabra en inglés es Â«helloÂ».',
         }),
       },
       userWordProgress: {
@@ -68,7 +68,7 @@ describe('ReviewService feedback', () => {
 
     expect(result.result).toBe('correct');
     expect(result.correctAnswer).toBe('hello');
-    expect(result.explanation).toBe('“Hello” is a common greeting.');
+    expect(result.explanation).toBe('La palabra en inglés es «hello».');
     expect(transactionClient.question.findFirst).toHaveBeenCalledWith({
       where: { id: 10, wordId: 1, isActive: true },
     });

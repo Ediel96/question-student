@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '@language-learning-platform/api-database';
 import { accessibleTargetCefrLevels } from '@language-learning-platform/shared-constants';
 
@@ -37,6 +41,8 @@ interface ExerciseQuestion {
   };
   exerciseType: { exerciseCode: string };
 }
+
+type StudyMode = 'balanced' | 'new' | 'review';
 
 @Injectable()
 export class StudyService {
@@ -93,6 +99,15 @@ export class StudyService {
       });
     }
 
+    const activeGoal = await this.prisma.learningGoal.findFirst({
+      where: { userId, languageId, status: 'active' },
+      orderBy: { createdAt: 'desc' },
+      select: { dailyNewWordTarget: true, dailyReviewTarget: true },
+    });
+    const newWordsGoal =
+      activeGoal?.dailyNewWordTarget ?? profile.dailyNewWordLimit;
+    const reviewsGoal =
+      activeGoal?.dailyReviewTarget ?? profile.dailyReviewLimit;
     const currentLevel = accessibleTargetCefrLevels(
       profile.currentCefrLevel,
     ).at(-1);
@@ -101,8 +116,8 @@ export class StudyService {
         languageId,
         profile.language.languageName,
         profile.currentCefrLevel,
-        profile.dailyNewWordLimit,
-        profile.dailyReviewLimit,
+        newWordsGoal,
+        reviewsGoal,
       );
     }
 
@@ -155,7 +170,7 @@ export class StudyService {
         },
         include: { word: true },
         orderBy: { nextReviewAt: 'asc' },
-        take: profile.dailyReviewLimit,
+        take: Math.max(reviewsGoal, 5),
       }),
     ]);
 
@@ -198,26 +213,26 @@ export class StudyService {
     const newWordsStudiedToday = newWordIds.size;
     const reviewsCompletedToday = attemptsToday.length;
     const newWordsRemaining = Math.max(
-      profile.dailyNewWordLimit - newWordsStudiedToday,
+      newWordsGoal - newWordsStudiedToday,
       0,
     );
     const reviewsRemaining = Math.max(
-      profile.dailyReviewLimit - reviewsCompletedToday,
+      reviewsGoal - reviewsCompletedToday,
       0,
     );
-    const freshWords =
-      newWordsRemaining > 0
-        ? await this.prisma.word.findMany({
-            where: {
-              ...wordScope,
-              questions: { some: { isActive: true } },
-              progress: { none: { userId } },
-            },
-            orderBy: [{ frequencyRank: 'asc' }, { id: 'asc' }],
-            take: newWordsRemaining,
-          })
-        : [];
-    const scheduledReviewWords = dueWords.slice(0, reviewsRemaining);
+    const freshWords = await this.prisma.word.findMany({
+      where: {
+        ...wordScope,
+        questions: { some: { isActive: true } },
+        progress: { none: { userId } },
+      },
+      orderBy: [{ frequencyRank: 'asc' }, { id: 'asc' }],
+      take: Math.max(newWordsRemaining, 5),
+    });
+    const scheduledReviewWords = dueWords.slice(
+      0,
+      Math.max(reviewsRemaining, 5),
+    );
     const scheduledWords = [
       ...scheduledReviewWords.map((entry) => ({
         wordId: entry.wordId,
@@ -260,10 +275,15 @@ export class StudyService {
             ? 0
             : Math.round((wordsStarted / availableWords) * 1000) / 10,
       },
-      newWordsGoal: profile.dailyNewWordLimit,
+      newWordsGoal,
       newWordsStudiedToday,
-      reviewsGoal: profile.dailyReviewLimit,
+      reviewsGoal,
       reviewsCompletedToday,
+      dailyGoalCompleted:
+        newWordsStudiedToday >= newWordsGoal &&
+        reviewsCompletedToday >= reviewsGoal,
+      newWordsGoalCompleted: newWordsStudiedToday >= newWordsGoal,
+      reviewsGoalCompleted: reviewsCompletedToday >= reviewsGoal,
       wordsDueCount,
       wordsStudiedToday: studiedWordIds.size,
       wordsLearnedToday: learnedWordIds.size,
@@ -296,6 +316,9 @@ export class StudyService {
       newWordsStudiedToday: 0,
       reviewsGoal,
       reviewsCompletedToday: 0,
+      dailyGoalCompleted: false,
+      newWordsGoalCompleted: false,
+      reviewsGoalCompleted: false,
       wordsDueCount: 0,
       wordsStudiedToday: 0,
       wordsLearnedToday: 0,
@@ -318,7 +341,16 @@ export class StudyService {
     wordId?: number,
     goalId?: number,
     sessionId?: number,
+    mode?: string,
   ) {
+    const requestedMode = mode ?? 'balanced';
+    if (!['balanced', 'new', 'review'].includes(requestedMode)) {
+      throw new BadRequestException({
+        code: 'INVALID_STUDY_MODE',
+        message: 'Study mode must be balanced, new, or review.',
+      });
+    }
+    const studyMode = requestedMode as StudyMode;
     const profile = await this.prisma.userLanguageProfile.findUnique({
       where: { userId_languageId: { userId, languageId } },
     });
@@ -363,40 +395,59 @@ export class StudyService {
       );
     }
 
-    const dueProgressRows = await this.prisma.userWordProgress.findMany({
-      where: {
-        userId,
-        word: {
-          languageId,
-          cefrLevel: currentLevel,
-          questions: { some: { isActive: true } },
-        },
-        OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: new Date() } }],
-      },
-      orderBy: { nextReviewAt: 'asc' },
-      take: 20,
-    });
+    const dueProgressRows =
+      studyMode === 'new'
+        ? []
+        : await this.prisma.userWordProgress.findMany({
+            where: {
+              userId,
+              word: {
+                languageId,
+                cefrLevel: currentLevel,
+                questions: { some: { isActive: true } },
+                ...(sessionId
+                  ? {
+                      reviewAttempts: {
+                        none: { userId, studySessionId: sessionId },
+                      },
+                    }
+                  : {}),
+              },
+              OR: [
+                { nextReviewAt: null },
+                { nextReviewAt: { lte: new Date() } },
+              ],
+            },
+            orderBy: { nextReviewAt: 'asc' },
+            take: 20,
+          });
 
     let candidateWordIds = dueProgressRows.map((row) => row.wordId);
 
-    if (candidateWordIds.length === 0) {
-      const today = startOfUtcDay(new Date());
-      const tomorrow = startOfNextUtcDay(today);
-      const newWordsStudied = await this.prisma.reviewAttempt.findMany({
+    if (candidateWordIds.length === 0 && studyMode === 'review') {
+      const reviewWords = await this.prisma.userWordProgress.findMany({
         where: {
           userId,
-          reviewedAt: { gte: today, lt: tomorrow },
-          statusBefore: 'new',
-          word: { languageId, cefrLevel: currentLevel },
+          word: {
+            languageId,
+            cefrLevel: currentLevel,
+            questions: { some: { isActive: true } },
+            ...(sessionId
+              ? {
+                  reviewAttempts: {
+                    none: { userId, studySessionId: sessionId },
+                  },
+                }
+              : {}),
+          },
         },
-        distinct: ['wordId'],
-        select: { wordId: true },
+        orderBy: [{ lastReviewAt: 'asc' }, { wordId: 'asc' }],
+        take: 20,
       });
-      const newWordsStudiedToday = newWordsStudied.length;
-      if (newWordsStudiedToday >= profile.dailyNewWordLimit) {
-        return null;
-      }
+      candidateWordIds = reviewWords.map((row) => row.wordId);
+    }
 
+    if (candidateWordIds.length === 0 && studyMode !== 'review') {
       const freshWords = await this.prisma.word.findMany({
         where: {
           languageId,
@@ -408,6 +459,30 @@ export class StudyService {
         take: 20,
       });
       candidateWordIds = freshWords.map((word) => word.id);
+    }
+
+    if (candidateWordIds.length === 0 && studyMode === 'balanced') {
+      const optionalReviewWords =
+        await this.prisma.userWordProgress.findMany({
+          where: {
+            userId,
+            word: {
+              languageId,
+              cefrLevel: currentLevel,
+              questions: { some: { isActive: true } },
+              ...(sessionId
+                ? {
+                    reviewAttempts: {
+                      none: { userId, studySessionId: sessionId },
+                    },
+                  }
+                : {}),
+            },
+          },
+          orderBy: [{ lastReviewAt: 'asc' }, { wordId: 'asc' }],
+          take: 20,
+        });
+      candidateWordIds = optionalReviewWords.map((row) => row.wordId);
     }
 
     if (candidateWordIds.length === 0) {

@@ -113,6 +113,13 @@
           </div>
         </dl>
 
+        @if (today.dailyGoalCompleted) {
+          <p class="dashboard__goal-complete">
+            <mat-icon aria-hidden="true">check_circle</mat-icon>
+            Today’s goal completed. You can continue learning without limits.
+          </p>
+        }
+
         <div class="dashboard__today-row">
           <dl class="dashboard__today-metrics">
             <div>

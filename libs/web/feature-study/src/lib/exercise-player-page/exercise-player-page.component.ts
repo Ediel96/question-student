@@ -17,6 +17,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import {
   type NextQuestion,
   type RecordReviewResponse,
+  type StudyMode,
   StudyApiService,
 } from '@language-learning-platform/web-data-access';
 import {
@@ -65,6 +66,7 @@ export class ExercisePlayerPageComponent implements OnInit {
   private wordIdOverride: number | undefined;
   private goalId: number | undefined;
   private sessionId: number | undefined;
+  private studyMode: StudyMode = 'balanced';
   private questionShownAt = 0;
 
   async ngOnInit(): Promise<void> {
@@ -76,6 +78,9 @@ export class ExercisePlayerPageComponent implements OnInit {
     this.goalId = params.get('goalId')
       ? Number(params.get('goalId'))
       : undefined;
+    const mode = params.get('mode');
+    this.studyMode =
+      mode === 'new' || mode === 'review' ? mode : 'balanced';
 
     if (!this.languageId) {
       this.phase.set('done');
@@ -182,6 +187,7 @@ export class ExercisePlayerPageComponent implements OnInit {
         this.wordIdOverride,
         this.goalId,
         this.sessionId,
+        this.studyMode,
       );
       if (!next) {
         this.phase.set('done');

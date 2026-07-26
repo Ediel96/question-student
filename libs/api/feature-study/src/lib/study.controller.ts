@@ -36,6 +36,7 @@ export class StudyController {
     @Query('wordId') wordId?: string,
     @Query('goalId') goalId?: string,
     @Query('sessionId') sessionId?: string,
+    @Query('mode') mode?: string,
   ) {
     return this.studyService.nextQuestion(
       user.id,
@@ -43,6 +44,7 @@ export class StudyController {
       wordId ? Number(wordId) : undefined,
       goalId ? Number(goalId) : undefined,
       sessionId ? Number(sessionId) : undefined,
+      mode,
     );
   }
 

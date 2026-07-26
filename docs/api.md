@@ -63,8 +63,8 @@ up to date, generated from the same decorators as this file summarizes):
 | ------ | --------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/languages`                      | yes     | All active languages                                                                                                |
 | GET    | `/users/me/languages`             | no      | Current user's studied languages + profile settings                                                                 |
-| POST   | `/users/me/languages`             | no      | `{ languageId, targetCefrLevel?, dailyNewWordLimit?, dailyReviewLimit? }`; the initial current level is always `A1` |
-| PATCH  | `/users/me/languages/:languageId` | no      | Update target level, daily limits, or active flag. The current CEFR level cannot be changed here.                   |
+| POST   | `/users/me/languages`             | no      | `{ languageId, targetCefrLevel?, dailyNewWordLimit?, dailyReviewLimit? }`; the initial current level is always `A1`. Daily values are recommended goals, not access limits |
+| PATCH  | `/users/me/languages/:languageId` | no      | Update target level, recommended daily goals, or active flag. The current CEFR level cannot be changed here.         |
 | DELETE | `/users/me/languages/:languageId` | no      | Removes the profile (hard delete)                                                                                   |
 
 ## Words (`/words`) and categories (`/categories`)
@@ -131,7 +131,7 @@ the active question belongs to that word.
 | Method | Path                                        | Notes                                                                                                                                                                                       |
 | ------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/study/today?languageId=`                  | Exact current-CEFR plan: level totals/progress, today's learned/advanced/mastered counts, pending reviews, and question-ready scheduled words                                               |
-| GET    | `/study/next-question?languageId=&wordId=?` | Next due/new question from the exact current CEFR level. `wordId` may target any accessible level and bypasses the automatic queue. A1/A2 translation questions return `promptText`, `partOfSpeech`, `cefrLevel`, and four answer options without exposing which one is correct |
+| GET    | `/study/next-question?languageId=&wordId=?&mode=?` | Next question from the current CEFR level. `mode=balanced` prioritizes due reviews and then new words, `mode=new` requests unstarted words, and `mode=review` permits optional practice even when nothing is due. Daily goals never block this endpoint. `wordId` targets any accessible level. A1/A2 translations return four options without exposing which one is correct |
 | POST   | `/study/sessions`                           | `{ languageId }` — starts a `StudySession`                                                                                                                                                  |
 | PATCH  | `/study/sessions/:id/finish`                | Marks it ended                                                                                                                                                                              |
 | POST   | `/reviews`                                  | `{ wordId, questionId?, studySessionId?, userAnswer, recallLevel (0-5), responseTimeSeconds? }` — returns result, correct answer, and explanation after evaluation; see architecture doc §5 |

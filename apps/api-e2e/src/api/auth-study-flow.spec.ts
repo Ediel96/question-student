@@ -158,6 +158,74 @@ describe('auth + study end-to-end flow', () => {
     }
   });
 
+  it('continues new-word and optional review practice after daily goals are reached', async () => {
+    const config = {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    };
+    await axios.patch(
+      `/api/v1/users/me/languages/${englishLanguageId}`,
+      { dailyNewWordLimit: 1, dailyReviewLimit: 1 },
+      config,
+    );
+
+    const newQuestion = await axios.get(
+      `/api/v1/study/next-question?languageId=${englishLanguageId}&mode=new`,
+      config,
+    );
+    expect(newQuestion.status).toBe(200);
+    expect(newQuestion.data).toHaveProperty('questionId');
+
+    const balancedQuestion = await axios.get(
+      `/api/v1/study/next-question?languageId=${englishLanguageId}&mode=balanced`,
+      config,
+    );
+    expect(balancedQuestion.status).toBe(200);
+    expect(balancedQuestion.data).toHaveProperty('questionId');
+
+    const reviewQuestion = await axios.get(
+      `/api/v1/study/next-question?languageId=${englishLanguageId}&mode=review`,
+      config,
+    );
+    expect(reviewQuestion.status).toBe(200);
+    expect(reviewQuestion.data).toHaveProperty('questionId');
+  });
+
+  it('serves multiple different exercises consecutively in one balanced session', async () => {
+    const config = {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    };
+    const session = await axios.post(
+      '/api/v1/study/sessions',
+      { languageId: englishLanguageId },
+      config,
+    );
+    const firstQuestion = await axios.get(
+      `/api/v1/study/next-question?languageId=${englishLanguageId}&sessionId=${session.data.id}&mode=balanced`,
+      config,
+    );
+    expect(firstQuestion.data).toHaveProperty('questionId');
+
+    await axios.post(
+      '/api/v1/reviews',
+      {
+        wordId: firstQuestion.data.wordId,
+        questionId: firstQuestion.data.questionId,
+        studySessionId: session.data.id,
+        userAnswer: firstQuestion.data.options[0]?.text ?? '',
+        recallLevel: 3,
+        responseTimeSeconds: 1,
+      },
+      config,
+    );
+
+    const secondQuestion = await axios.get(
+      `/api/v1/study/next-question?languageId=${englishLanguageId}&sessionId=${session.data.id}&mode=balanced`,
+      config,
+    );
+    expect(secondQuestion.data).toHaveProperty('questionId');
+    expect(secondQuestion.data.wordId).not.toBe(firstQuestion.data.wordId);
+  });
+
   it('creates a personalized goal and generates its practice list', async () => {
     const config = {
       headers: { Authorization: `Bearer ${accessToken}` },

@@ -91,7 +91,12 @@
     </section>
 
     <section class="study-today__summary" aria-labelledby="today-summary-title">
-      <h2 id="today-summary-title">Today</h2>
+      <div class="study-today__section-heading">
+        <div>
+          <h2 id="today-summary-title">Daily goal</h2>
+          <p>Recommended pace — you can always continue learning.</p>
+        </div>
+      </div>
       <dl>
         <div>
           <dt>New words</dt>
@@ -130,6 +135,38 @@
           <dd>{{ today()!.estimatedMinutesRemaining }} min</dd>
         </div>
       </dl>
+      @if (today()!.dailyGoalCompleted) {
+        <div class="study-today__goal-complete" role="status">
+          <span aria-hidden="true">✓</span>
+          <div>
+            <strong>Today’s goal completed.</strong>
+            <p>Excellent work. Keep going whenever you’re ready.</p>
+          </div>
+        </div>
+      }
+      <div class="study-today__continue-actions" aria-label="More study options">
+        <button
+          mat-flat-button
+          type="button"
+          (click)="startStudying(undefined, 'balanced')"
+        >
+          Continue learning
+        </button>
+        <button
+          mat-stroked-button
+          type="button"
+          (click)="startStudying(undefined, 'new')"
+        >
+          Practice more words
+        </button>
+        <button
+          mat-stroked-button
+          type="button"
+          (click)="startStudying(undefined, 'review')"
+        >
+          Review more words
+        </button>
+      </div>
     </section>
 
     <section class="study-today__scheduled" aria-labelledby="scheduled-title">
@@ -142,7 +179,11 @@
           </p>
         </div>
         @if (today()!.scheduledWords.length > 0) {
-          <button mat-flat-button type="button" (click)="startStudying()">
+          <button
+            mat-flat-button
+            type="button"
+            (click)="startStudying(undefined, 'balanced')"
+          >
             Continue studying
           </button>
         }

@@ -13,6 +13,7 @@ import { MatSelectModule } from '@angular/material/select';
 import {
   SelectedLanguageStore,
   StudyApiService,
+  type StudyMode,
   type StudyToday,
 } from '@language-learning-platform/web-data-access';
 import { EmptyStateComponent } from '@language-learning-platform/web-ui';
@@ -50,11 +51,18 @@ export class StudyTodayPageComponent implements OnInit {
     await this.load();
   }
 
-  async startStudying(wordId?: number): Promise<void> {
+  async startStudying(
+    wordId?: number,
+    mode: StudyMode = 'balanced',
+  ): Promise<void> {
     const languageId = this.languageStore.selectedLanguageId();
     if (!languageId) return;
     await this.router.navigate(['/study/exercise'], {
-      queryParams: { languageId, wordId: wordId ?? undefined },
+      queryParams: {
+        languageId,
+        wordId: wordId ?? undefined,
+        mode: wordId ? undefined : mode,
+      },
     });
   }
 

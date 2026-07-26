@@ -4,6 +4,8 @@ import { firstValueFrom } from 'rxjs';
 
 const BASE = '/api/v1';
 
+export type StudyMode = 'balanced' | 'new' | 'review';
+
 export interface StudyToday {
   languageId: number;
   languageName: string;
@@ -19,6 +21,9 @@ export interface StudyToday {
   newWordsStudiedToday: number;
   reviewsGoal: number;
   reviewsCompletedToday: number;
+  dailyGoalCompleted: boolean;
+  newWordsGoalCompleted: boolean;
+  reviewsGoalCompleted: boolean;
   wordsDueCount: number;
   wordsStudiedToday: number;
   wordsLearnedToday: number;
@@ -100,11 +105,13 @@ export class StudyApiService {
     wordId?: number,
     goalId?: number,
     sessionId?: number,
+    mode?: StudyMode,
   ): Promise<NextQuestion | null> {
     const params: Record<string, string> = { languageId: String(languageId) };
     if (wordId) params['wordId'] = String(wordId);
     if (goalId) params['goalId'] = String(goalId);
     if (sessionId) params['sessionId'] = String(sessionId);
+    if (mode) params['mode'] = mode;
     return firstValueFrom(
       this.http.get<NextQuestion | null>(`${BASE}/study/next-question`, {
         params,
