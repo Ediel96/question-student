@@ -13,3 +13,6 @@ export * from './lib/words/words-api.service';
 export * from './lib/goals/goals-api.service';
 export * from './lib/study/study-api.service';
 export * from './lib/progress/progress-api.service';
+
+// Re-export shared types for convenience
+export type { Language, UserLanguageProfile } from '@language-learning-platform/shared-models';
