@@ -264,3 +264,24 @@ judgment call.
   generated client at `database/generated/client`. `libs/api/database`
   holds only the NestJS-side `PrismaService`/`PrismaModule` that wraps the
   generated client with the driver adapter.
+
+## 9. Diagrama de la base de datos
+
+El diagrama ERD de la base de datos se genera automáticamente desde
+`database/schema.prisma` como fuente de verdad.
+
+**Diagrama actualizado**: [`docs/erd.svg`](./erd.svg)
+
+El diagrama se regenera automáticamente al ejecutar:
+
+```bash
+npm run db:generate
+```
+
+Ese comando corre `prisma generate`, que ejecuta tanto el generador del
+cliente Prisma como `prisma-erd-generator`. Por lo tanto, cualquier cambio
+en `database/schema.prisma` seguido de `npm run db:generate` mantiene el
+diagrama sincronizado con el esquema real.
+
+El archivo `docs/erd.svg` está commiteado en el repositorio para que sea
+visible en GitHub sin necesidad de ejecutar nada localmente.

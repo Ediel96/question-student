@@ -20,6 +20,11 @@ generator client {
   moduleFormat = "cjs"
 }
 
+generator erd {
+  provider = "prisma-erd-generator"
+  output   = "../docs/erd.svg"
+}
+
 datasource db {
   provider = "mysql"
 }
