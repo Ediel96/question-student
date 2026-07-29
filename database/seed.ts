@@ -139,6 +139,34 @@ async function main(): Promise<void> {
   const en = await prisma.language.findUniqueOrThrow({
     where: { languageCode: 'en' },
   });
+  const fr = await prisma.language.findUniqueOrThrow({
+    where: { languageCode: 'fr' },
+  });
+  const ja = await prisma.language.findUniqueOrThrow({
+    where: { languageCode: 'ja' },
+  });
+
+  console.log('Seeding level definitions...');
+  const cefrLevelSeeds = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map(
+    (code, index) => ({ code, sortOrder: index }),
+  );
+  const jlptLevelSeeds = ['N5', 'N4', 'N3', 'N2', 'N1'].map(
+    (code, index) => ({ code, sortOrder: index }),
+  );
+  const levelDefinitionSeeds = [
+    ...cefrLevelSeeds.map((level) => ({ ...level, languageId: en.id })),
+    ...cefrLevelSeeds.map((level) => ({ ...level, languageId: fr.id })),
+    ...jlptLevelSeeds.map((level) => ({ ...level, languageId: ja.id })),
+  ];
+  for (const level of levelDefinitionSeeds) {
+    await prisma.levelDefinition.upsert({
+      where: {
+        languageId_code: { languageId: level.languageId, code: level.code },
+      },
+      update: { sortOrder: level.sortOrder },
+      create: level,
+    });
+  }
 
   console.log('Seeding exercise types...');
   const exerciseTypeSeeds = [

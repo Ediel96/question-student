@@ -152,8 +152,24 @@ model Language {
   teacherStudents    TeacherStudent[]
   levelRequirements  CefrLevelRequirement[]
   levelProposals     LevelChangeProposal[]
+  levelDefinitions   LevelDefinition[]
 
   @@map("languages")
+}
+
+// Generic per-language leveling system (CEFR for en/fr, JLPT for ja, etc.).
+// sortOrder is the beginner-to-advanced comparison key across any level system.
+model LevelDefinition {
+  id         Int    @id @default(autoincrement())
+  languageId Int    @map("language_id")
+  code       String @db.VarChar(10)
+  sortOrder  Int    @map("sort_order")
+
+  language Language @relation(fields: [languageId], references: [id], onDelete: Cascade)
+
+  @@unique([languageId, code], map: "uq_level_definition_code")
+  @@unique([languageId, sortOrder], map: "uq_level_definition_sort_order")
+  @@map("level_definitions")
 }
 
 model User {
