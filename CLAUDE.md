@@ -80,6 +80,9 @@ database/
 ### Frontend State Management
 No global store (NgRx/Akita). Each feature owns a small signal-based data-access service. Only auth state (`AuthStore` in `libs/web/data-access`) is cross-feature.
 
+### Database Schema Discipline
+`database/schema.prisma` is the single source of truth. Before adding any model or field, check whether the concept already exists (under this or a different name) in `schema.prisma`, `libs/shared` DTOs/models, and `database/original-schema/language_learning_platform.sql`. See **"Before Adding a Field or Table"** under Common Tasks for the full checklist — this is not optional, since duplicate or inconsistently-named columns are expensive to unwind once migrations ship.
+
 ## Key Technical Details
 
 ### Prisma 7 + Driver Adapter
@@ -143,6 +146,23 @@ Store and return UTC. Angular app converts to local time for display only.
 
 ## Common Tasks
 
+### Before Adding a Field or Table
+**Run this check before touching `schema.prisma`, for every new column, model, or relation.** Skipping it is how you end up with confusion between similar-sounding fields (e.g. `cefrLevel` on `Word`/`ClassGroup`/`LearningGoal` vs `currentCefrLevel` on `UserLanguageProfile` — related area, different types and semantics) or a migration that conflicts with in-flight work.
+
+1. **Search for an existing equivalent, in this order:**
+   - `database/schema.prisma` — grep for the concept by likely names (including synonyms/abbreviations).
+   - `database/original-schema/language_learning_platform.sql` — the original reference schema; if the field already existed there under a different name, prefer aligning with it over inventing a new one.
+   - `libs/shared/**` — models/DTOs sometimes model a concept before it has a dedicated column (e.g. a computed or joined value).
+   - `database/migrations/` — check recent migrations for schema work already in flight that might overlap.
+2. **If it already exists:** reuse it. If it's just not exposed through the API yet, add it to the relevant DTO in `libs/shared` and the corresponding service/controller — don't add a parallel column or model.
+3. **If it genuinely doesn't exist:**
+   - Follow the schema's uniform naming convention: PascalCase model name + `@@map("snake_case_table")`, camelCase field name + `@map("snake_case_column")`. Every model in the schema uses this pattern — don't deviate.
+   - Decide nullability/default explicitly. If the table already has rows (check `seed.ts` and whether it's a table users will already have data in), a new required column needs a `@default(...)` or a backfill step — Prisma will otherwise fail the migration against existing data.
+   - Add indexes for any column used in `WHERE`/`ORDER BY`/joins; add the relation (`@relation`) with an explicit `onDelete`/`onUpdate` if it references another model.
+   - Decide whether it belongs in a DTO returned by the API at all — Prisma models never cross the API boundary, so a new column doesn't automatically become visible to the frontend.
+4. **After deciding, follow the full "Modifying Database Schema" steps below** (validate → migrate → generate → update services/DTOs → update seed if needed).
+5. **If it touches RBAC-sensitive fields** (e.g. anything like `currentCefrLevel` that students shouldn't self-edit), confirm which role can write it and whether it needs the `level_change_proposals`-style propose/approve pattern rather than a direct write.
+
 ### Adding a New API Endpoint
 1. Create DTO in appropriate `libs/api/feature-*/dto/`
 2. Add service method (business logic here, not controller)
@@ -153,12 +173,13 @@ Store and return UTC. Angular app converts to local time for display only.
 7. Run `npm run dev:api` and test via Swagger at `localhost:3000/api/docs`
 
 ### Modifying Database Schema
-1. Edit `database/schema.prisma`
-2. Run `npm run db:validate`
-3. Run `npm run db:migrate` (creates and applies migration)
-4. Run `npm run db:generate` (regenerates Prisma client)
-5. Update affected services/DTOs
-6. If seed data affected, update `database/seed.ts`
+1. Run the **"Before Adding a Field or Table"** check above first
+2. Edit `database/schema.prisma`
+3. Run `npm run db:validate`
+4. Run `npm run db:migrate` (creates and applies migration)
+5. Run `npm run db:generate` (regenerates Prisma client)
+6. Update affected services/DTOs
+7. If seed data affected, update `database/seed.ts`
 
 ### Adding a Language
 Insert row into `languages` table (via Prisma Studio or migration). All endpoints are language-agnostic and work immediately.
@@ -182,7 +203,7 @@ A change is complete when:
 1. `npm run lint` passes
 2. `npm test` passes — with new/updated tests for business logic changes
 3. `npm run build` succeeds for both web and api
-4. If `schema.prisma` changed: migration exists and `npx prisma validate` passes
+4. If `schema.prisma` changed: the "Before Adding a Field or Table" check was done, a migration exists, and `npx prisma validate` passes
 5. If API contract changed: `docs/api.md` updated
 6. If user-facing: actually run `npm run dev` and test the flow in browser
 7. No secrets committed (check `git diff` before committing)
